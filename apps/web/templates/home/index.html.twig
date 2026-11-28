@@ -1,194 +1,106 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1">
-
-    <title>Logique Progressive</title>
-
-    <style>
-        :root {
-            font-family: system-ui, sans-serif;
-            color: #23345b;
-            background: #f5f7fc;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-        }
-
-        .container {
-            max-width: 1000px;
-            margin: auto;
-            padding: 32px 24px;
-        }
-
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 16px;
-        }
-
-        .brand {
-            font-size: 1.3rem;
-            font-weight: 750;
-        }
-
-        .badge {
-            background: #e4eafb;
-            color: #354d8d;
-            padding: 8px 14px;
-            border-radius: 30px;
-            font-size: .85rem;
-        }
-
-        .hero {
-            padding: 90px 0 65px;
-            text-align: center;
-        }
-
-        h1 {
-            font-size: clamp(2rem, 5vw, 3.5rem);
-            line-height: 1.15;
-            letter-spacing: -.04em;
-            margin: 0 auto 24px;
-            max-width: 750px;
-        }
-
-        .hero p {
-            color: #61708f;
-            font-size: 1.15rem;
-            line-height: 1.7;
-            max-width: 640px;
-            margin: auto;
-        }
-
-        .cards {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 20px;
-        }
-
-        .card {
-            background: white;
-            border: 1px solid #e4e8f2;
-            border-radius: 16px;
-            padding: 30px 24px;
-            text-align: center;
-        }
-
-        .card h2 {
-            font-size: 1.2rem;
-            margin: 12px 0;
-        }
-
-        .card p {
-            color: #687590;
-            line-height: 1.6;
-        }
-
-        .symbol {
-            font-size: 2rem;
-        }
-
-        footer {
-            text-align: center;
-            color: #8490a6;
-            padding: 65px 0 25px;
-            font-size: .9rem;
-        }
-
-        @media (max-width: 650px) {
-            .cards {
-                grid-template-columns: 1fr;
-            }
-
-            .hero {
-                padding: 65px 0 40px;
-            }
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Des défis de logique et de mathématiques pour progresser à son rythme, du primaire au lycée.">
+  <meta name="theme-color" content="#1E2E5A">
+  <title>Logique Progressive — Apprendre à raisonner</title>
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
 </head>
 <body>
-    <div class="container">
-
-        <header>
-            <div class="brand">Logique Progressive</div>
-            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-                {% if is_granted('ROLE_ELEVE') %}
-                    <a href="{{ path('app_student_dashboard') }}">Mon espace élève</a>
-                {% else %}
-                    <a href="{{ path('app_family') }}">Espace famille</a>
-                {% endif %}
-                <span class="badge">Prototype</span>
-            </div>
-        </header>
-
-        <main>
-            <section class="hero">
-                <h1>Apprendre à raisonner,
-                    un défi à la fois.</h1>
-
-                <p>
-                    Des exercices de logique et de
-                    mathématiques adaptés à ton niveau,
-                    du primaire au lycée.
-                </p>
-            </section>
-
-            <section class="cards"
-                     aria-label="Les activités proposées">
-
-                <article class="card">
-                    <div class="symbol" aria-hidden="true">🧩</div>
-                    <h2>Logique</h2>
-                    <p>
-                        Résous des énigmes et développe
-                        ton raisonnement.
-                    </p>
-                </article>
-
-                <article class="card">
-                    <div class="symbol" aria-hidden="true">🔢</div>
-                    <h2>Mathématiques</h2>
-                    <p>
-                        Progresse avec des exercices
-                        adaptés à tes compétences.
-                    </p>
-                </article>
-
-                <article class="card">
-                    <div class="symbol" aria-hidden="true">⭐</div>
-                    <h2>Progression</h2>
-                    <p>
-                        Découvre tes réussites et
-                        les notions à approfondir.
-                    </p>
-                </article>
-
-            </section>
-            <p style="text-align:center; margin-top:32px">
-                <a href="{{ path('exercise_catalog') }}"
-                   style="display:inline-block;padding:13px 22px;background:#293d79;color:white;border-radius:12px;text-decoration:none;margin-right:10px">
-                    Choisir un exercice
-                </a>
-                <a href="{{ path('exercise_crystals') }}"
-                   style="display:inline-block;padding:13px 22px;background:#293d79;color:white;border-radius:12px;text-decoration:none">
-                    Essayer le défi des cristaux
-                </a>
-            </p>
-        </main>
-
-        <footer>
-            Logique Progressive — Version de développement
-        </footer>
-
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-home">
+  <section class="site-hero" aria-labelledby="titre-accueil">
+    <div>
+      <p class="eyebrow">Une aventure pour les esprits curieux</p>
+      <h1 id="titre-accueil">Apprendre à raisonner,<br>un défi à la fois.</h1>
+      <p class="muted">Des énigmes guidées, des mathématiques accessibles et des badges
+        à collectionner pour progresser en confiance, du primaire au lycée.</p>
+      <div class="hero-actions">
+        <a class="button" href="{{ path('exercise_catalog') }}">▶ Choisir un exercice</a>
+        {% if is_granted('ROLE_ELEVE') %}
+          <a class="button button--secondary" href="{{ path('app_student_dashboard') }}">Mon espace élève</a>
+        {% elseif is_granted('ROLE_PARENT') %}
+          <a class="button button--secondary" href="{{ path('app_family') }}">Mon espace famille</a>
+        {% else %}
+          <a class="button button--secondary" href="{{ path('app_login') }}">Se connecter</a>
+        {% endif %}
+      </div>
     </div>
+    <div class="site-hero__art" aria-hidden="true">
+      <svg viewBox="0 0 430 290" focusable="false">
+        <defs>
+          <linearGradient id="mont" x1="0" x2="1" y1="0" y2="1">
+            <stop stop-color="#6DD8C5"/><stop offset="1" stop-color="#14B8A6"/>
+          </linearGradient>
+          <linearGradient id="sky" x1="0" x2="1">
+            <stop stop-color="#D6F8F1"/><stop offset="1" stop-color="#CCE5FF"/>
+          </linearGradient>
+        </defs>
+        <circle cx="216" cy="142" r="132" fill="url(#sky)" opacity=".78"/>
+        <ellipse cx="227" cy="256" rx="191" ry="18" fill="#B3D9D8" opacity=".55"/>
+        <path d="M37 252 144 128l48 53L270 61l126 191Z" fill="url(#mont)"/>
+        <path d="M144 128 181 170 191 181 152 160l-23 23zM270 61l61 76-47-21-19 18-21-15z" fill="#E8FFFB"/>
+        <path d="M57 249h322" stroke="#268A89" stroke-width="5" stroke-linecap="round"/>
+        <path d="M99 236Q161 219 153 197T198 163T252 126T268 81" stroke="#fff"
+          stroke-width="8" fill="none" stroke-dasharray="2 16" stroke-linecap="round"/>
+        <g fill="#F59E0B" stroke="#fff" stroke-width="5">
+          <circle cx="100" cy="234" r="10"/><circle cx="157" cy="193" r="10"/>
+          <circle cx="203" cy="161" r="10"/><circle cx="251" cy="126" r="10"/>
+        </g>
+        <path d="M273 82V31" stroke="#1E2E5A" stroke-width="5" stroke-linecap="round"/>
+        <path d="M276 32q23-13 40 0t-40 24z" fill="#F59E0B"/>
+        <g fill="#fff" opacity=".8"><ellipse cx="82" cy="88" rx="40" ry="13"/>
+          <ellipse cx="346" cy="90" rx="37" ry="13"/></g>
+        <g fill="#F59E0B">
+          <path d="m88 45 4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z"/>
+          <path d="m349 171 3 7 8 1-6 5 1 8-6-4-7 4 2-8-6-5 8-1z"/>
+        </g>
+      </svg>
+    </div>
+  </section>
+
+  <div class="section-title">
+    <h2>Choisis ton terrain de jeu</h2>
+    <a href="{{ path('exercise_badges') }}">Découvrir tous les badges →</a>
+  </div>
+  <section class="cards" aria-label="Les activités proposées">
+    <a class="card feature-card" href="{{ path('exercise_catalog') }}">
+      <span class="feature-card__icon" aria-hidden="true">🧩</span>
+      <h2>Logique &amp; déduction</h2>
+      <p class="muted">Observe les indices, découvre les règles et résous les énigmes.</p>
+      <span class="cta">Explorer les défis →</span>
+    </a>
+    <a class="card feature-card" href="{{ path('exercise_catalog') }}">
+      <span class="feature-card__icon" aria-hidden="true">🔢</span>
+      <h2>Calcul &amp; problèmes</h2>
+      <p class="muted">Construis ton raisonnement, étape par étape, à ton niveau.</p>
+      <span class="cta">Commencer à jouer →</span>
+    </a>
+    <a class="card feature-card" href="{{ path('exercise_badges') }}">
+      <span class="feature-card__icon" aria-hidden="true">🏅</span>
+      <h2>Badges &amp; progression</h2>
+      <p class="muted">Collectionne les réussites en montant de palier et de classe.</p>
+      <span class="cta">Voir les récompenses →</span>
+    </a>
+  </section>
+
+  <section class="card" style="margin-top:24px">
+    <div class="section-title">
+      <div><p class="eyebrow">À chacun son rythme</p><h2>Trois grandes étapes, un même plaisir d'apprendre</h2></div>
+    </div>
+    <div class="achievement-key" aria-label="Couleurs des niveaux scolaires">
+      <span><b></b> Primaire — vert</span>
+      <span><b></b> Collège — bleu</span>
+      <span><b></b> Lycée — violet</span>
+    </div>
+    <p class="muted">Les premiers exercices couvrent actuellement le CM2 et la 6e.
+      Les autres classes seront ajoutées progressivement. Les badges déjà gagnés restent acquis.</p>
+    <a class="button button--secondary" href="{{ path('exercise_catalog') }}">Voir les niveaux disponibles</a>
+  </section>
+</main>
+{% include 'components/_site_footer.html.twig' %}
 </body>
 </html>

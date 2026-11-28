@@ -5,42 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Mon espace élève — Logique Progressive</title>
-  <style>
-    :root { font-family: system-ui, sans-serif; color: #23345b; background: #f5f7fc; }
-    * { box-sizing: border-box; }
-    body { margin: 0; }
-    main { max-width: 930px; margin: auto; padding: 28px 22px 65px; }
-    header { display: flex; justify-content: space-between; gap: 20px; align-items: center; flex-wrap: wrap; }
-    h1 { font-size: clamp(2rem, 5vw, 2.8rem); margin: 25px 0 8px; }
-    h2 { font-size: 1.3rem; }
-    .card { padding: 24px; margin: 22px 0; background: white; border-radius: 17px;
-      border: 1px solid #dfe5f0; }
-    .muted { color: #5e6e89; line-height: 1.6; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
-    .badge { padding: 15px; border: 1px solid #dce3f2; border-radius: 12px; }
-    .symbol { font-size: 1.9rem; }
-    .action { display: inline-block; padding: 12px 19px; border-radius: 11px; background: #293d79;
-      color: white; text-decoration: none; font-weight: 650; }
-    button { font: inherit; background: white; color: #293d79; border: 1px solid #aebbd2;
-      border-radius: 9px; padding: 10px 15px; cursor: pointer; }
-    a { color: #293d79; }
-  </style>
+  <meta name="theme-color" content="#1E2E5A">
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
 </head>
 <body>
-<main>
-  <header>
-    <a href="{{ path('app_home') }}">← Accueil</a>
-    <form method="post" action="{{ path('app_logout') }}">
-      <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
-      <button type="submit">Me déconnecter</button>
-    </form>
-  </header>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-student">
 
-  <h1>Bonjour {{ learner.display_name }} ! 🎒</h1>
+  <div class="page-heading">
+    <p class="eyebrow">Mon aventure logique</p>
+    <h1>Bonjour {{ learner.display_name }} ! 🎒</h1>
+  </div>
   <p class="muted">Bienvenue dans ton espace personnel · niveau {{ learner.grade_level }}.
     Tous tes exercices sont enregistrés pour toi.</p>
-  <p><a class="action" href="{{ path('exercise_catalog') }}">Commencer un exercice</a>
-    <a href="{{ path('exercise_progress') }}">Voir toute ma progression</a></p>
+  <div class="hero-actions">
+    <a class="action" href="{{ path('exercise_catalog') }}">▶ Commencer un exercice</a>
+    <a class="button button--secondary" href="{{ path('exercise_progress') }}">Voir ma progression</a>
+  </div>
 
   <section class="card">
     <h2>Mon parcours</h2>
@@ -60,38 +42,53 @@
   </section>
 
   <section class="card">
-    <h2>Mes badges de spécialité</h2>
-    <div class="grid">
+    <div class="section-title">
+      <h2>🏅 Mes badges de spécialité</h2>
+      <a href="{{ path('exercise_badges') }}">Voir les règles →</a>
+    </div>
+    <p class="muted">Ces badges récompensent tes réussites, toutes classes confondues.</p>
+    <div class="badge-group">
       {% for specialty in badges %}
-        <div class="badge">
-          <span class="symbol" aria-hidden="true">{{ specialty.icon }}</span>
-          <strong>{{ specialty.title }}</strong>
-          <p>{{ specialty.highest }}/3 rangs obtenus</p>
-          {% for badge in specialty.badges %}
-            <p>{{ badge.earned ? '🏅' : '◯' }} {{ badge.title }}
-              — {{ badge.earned ? 'obtenu !' : 'à conquérir' }}</p>
-          {% endfor %}
-        </div>
+        <article class="card">
+          <h3>{{ specialty.icon }} {{ specialty.title }}</h3>
+          <p class="muted">{{ specialty.highest }} rang(s) gagné(s) sur 3</p>
+          <div class="achievement-grid">
+            {% for badge in specialty.badges %}
+              {% include 'components/_badge.html.twig' with {
+                group: specialty.code, subjectLabel: specialty.title, grade: 'general',
+                rank: badge.rank, name: badge.title, earned: badge.earned
+              } only %}
+            {% endfor %}
+          </div>
+        </article>
       {% endfor %}
     </div>
   </section>
 
   <section class="card">
-    <h2>Mes badges par niveau scolaire</h2>
+    <h2>🎯 Mes badges par niveau scolaire</h2>
+    <p class="muted">Les collections des classes précédentes restent avec toi.</p>
     {% for collection in schoolCollections %}
-      <h3>{{ collection.grade }}</h3>
-      <div class="grid">
-        {% for specialty in collection.specialties %}
-          {% if specialty.available %}
-            <div class="badge">
-              <strong>{{ specialty.icon }} {{ specialty.title }}</strong>
-              {% for badge in specialty.badges %}
-                <p>{{ badge.earned ? '🏅' : '◯' }} {{ badge.name }}
-                  — {{ badge.earned ? 'obtenu !' : 'à conquérir' }}</p>
-              {% endfor %}
-            </div>
-          {% endif %}
-        {% endfor %}
+      <div class="badge-collection">
+        <h3>{{ collection.grade }}{% if collection.grade == learner.grade_level %} · ma classe actuelle{% endif %}</h3>
+        <div class="badge-group">
+          {% for specialty in collection.specialties %}
+            {% if specialty.available %}
+              <article class="card">
+                <h4>{{ specialty.icon }} {{ specialty.title }}</h4>
+                <div class="achievement-grid">
+                  {% for badge in specialty.badges %}
+                    {% include 'components/_badge.html.twig' with {
+                      group: specialty.code, subjectLabel: specialty.title,
+                      grade: collection.grade, rank: badge.rank,
+                      name: badge.name, earned: badge.earned
+                    } only %}
+                  {% endfor %}
+                </div>
+              </article>
+            {% endif %}
+          {% endfor %}
+        </div>
       </div>
     {% endfor %}
   </section>
@@ -111,5 +108,6 @@
   </section>
   <p class="muted">Tu peux progresser à ton rythme. Les badges ne sont pas un classement des élèves.</p>
 </main>
+{% include 'components/_site_footer.html.twig' %}
 </body>
 </html>

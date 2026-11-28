@@ -4,26 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ma progression — Logique Progressive</title>
-  <style>
-    :root { font-family: system-ui, sans-serif; color: #23345b; background: #f5f7fc; }
-    * { box-sizing: border-box; }
-    body { margin: 0; }
-    main { max-width: 900px; margin: 32px auto; padding: 32px; background: white; border-radius: 20px; }
-    a { color: #293d79; }
-    h1 { font-size: clamp(2rem, 5vw, 2.8rem); margin: 28px 0 8px; }
-    .muted { color: #596986; line-height: 1.65; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 25px 0; }
-    .card { padding: 20px; background: #f4f6fd; border: 1px solid #e0e6f4; border-radius: 14px; }
-    .card h2 { font-size: 1.06rem; margin-top: 0; }
-    .stat { font-size: 1.3rem; font-weight: 700; }
-    .recommend { padding: 18px; border-radius: 12px; background: #e9f4ed; margin: 18px 0; }
-    .button { display: inline-block; padding: 11px 18px; background: #293d79; color: white; border-radius: 9px; text-decoration: none; }
-    @media (max-width: 650px) { main { margin: 0; border-radius: 0; padding: 22px; } }
-  </style>
+  <meta name="theme-color" content="#1E2E5A">
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
 </head>
 <body>
-<main>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-progress">
   <nav><a href="{{ path('exercise_catalog') }}">← Catalogue des exercices</a></nav>
+  <p class="eyebrow">Un pas de plus chaque jour</p>
   <h1>Ma progression</h1>
   {% if activeLearner is not null %}
     <p class="recommend" role="status">🎒 Progression durable de
@@ -43,6 +32,9 @@
         <h2>{{ group.label }}</h2>
         <p><span class="stat">{{ group.count }}</span> {{ group.count == 1 ? 'essai' : 'essais' }}</p>
         <p><strong>Palier {{ group.tier }}/3</strong></p>
+        <div class="progress-track" role="progressbar" aria-label="Palier de {{ group.label }}" aria-valuenow="{{ group.tier }}" aria-valuemin="0" aria-valuemax="3">
+          <span style="width:{{ (group.tier / 3 * 100)|round }}%"></span>
+        </div>
         <p class="muted">Meilleur résultat : {{ group.count > 0 ? group.best ~ '/5 étoiles' : 'pas encore évalué' }}</p>
       </article>
     {% endfor %}
@@ -60,5 +52,6 @@
       ? 'Ces résultats sont conservés dans le profil élève en MariaDB. Aucun crédit automatique de temps d’écran.'
       : 'Ces résultats anonymes peuvent disparaître avec la session. Aucun crédit de temps d’écran.' }}</p>
 </main>
+{% include 'components/_site_footer.html.twig' %}
 </body>
 </html>

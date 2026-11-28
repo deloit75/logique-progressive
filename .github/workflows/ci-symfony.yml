@@ -47,6 +47,7 @@ jobs:
           php tests/invitations_smoke.php
           php tests/learner_context_smoke.php
           php tests/student_accounts_smoke.php
+          php tests/branding_smoke.php
       - name: Configuration Symfony et routes privees
         working-directory: apps/web
         env:
@@ -58,7 +59,7 @@ jobs:
           # Fichier local vide pour le runtime Symfony ; aucun secret dans Git.
           touch .env
           php bin/console lint:yaml config/packages/security.yaml config/packages/framework.yaml
-          php bin/console lint:twig templates/family/index.html.twig templates/family/learner.html.twig templates/security/invitation.html.twig templates/security/invitation_done.html.twig templates/exercise/atelier.html.twig templates/exercise/catalog.html.twig templates/exercise/progress.html.twig templates/student/dashboard.html.twig
+          php bin/console lint:twig templates
           php bin/console debug:router app_login
           php bin/console debug:router app_family
           php bin/console debug:router app_family_learner_create
@@ -95,6 +96,15 @@ jobs:
             exit 1
           fi
           grep -q 'name="_csrf_token"' /tmp/logique-login.html
+          code=$(curl --silent --max-time 5 -o /tmp/logique-home.html -w '%{http_code}' http://127.0.0.1:8098/)
+          test "$code" = 200
+          grep -q '/assets/brand.css' /tmp/logique-home.html
+          grep -q 'site-header' /tmp/logique-home.html
+          test -s public/assets/brand.css
+          test -s public/assets/logique-mark.svg
+          code=$(curl --silent --max-time 5 -o /tmp/logique-badges.html -w '%{http_code}' 'http://127.0.0.1:8098/badges?niveau=CM2')
+          test "$code" = 200
+          grep -q 'achievement__disk' /tmp/logique-badges.html
           code=$(curl --silent --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8098/famille)
           if [ "$code" != 302 ]; then
             cat /tmp/logique-http.log

@@ -32,6 +32,7 @@ $files = [
     'login' => 'templates/security/login.html.twig',
     'profile' => 'templates/family/learner.html.twig',
     'dashboard' => 'templates/student/dashboard.html.twig',
+    'siteHeader' => 'templates/components/_site_header.html.twig',
 ];
 $sources = [];
 foreach ($files as $key => $path) {
@@ -51,7 +52,8 @@ foreach ([
     'exercise' => ['StudentUser', '$this->practitioner()', '$attempts->record($learnerId'],
     'login' => ["csrf_token('authenticate')"],
     'profile' => ["csrf_token('student_credentials_' ~ learner.id)", "'student_status_' ~ learner.id"],
-    'dashboard' => ["csrf_token('logout')", 'schoolCollections'],
+    'dashboard' => ['components/_site_header.html.twig', 'schoolCollections'],
+    'siteHeader' => ["csrf_token('logout')", "path('app_logout')"],
 ] as $key => $needles) {
     foreach ($needles as $needle) {
         if (!str_contains($sources[$key], $needle)) {

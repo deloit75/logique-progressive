@@ -1,0 +1,40 @@
+{# Badge visuel réutilisable : le niveau scolaire définit la couleur,
+   le rang définit la finition et les étoiles. Aucune récompense calculée ici.
+   Variables attendues : group, grade (ou 'general'), rank, name, earned. #}
+{% set level = grade|default('general') %}
+{% set stage = level in ['CP','CE1','CE2','CM1','CM2'] ? 'primaire' : (level in ['6e','5e','4e','3e'] ? 'college' : (level in ['2de','1re','Tle'] ? 'lycee' : 'general')) %}
+{% set rankValue = rank|default(1) %}
+{% set obtained = earned|default(false) %}
+{% set subject = group|default('raisonnement') %}
+<div class="achievement {{ obtained ? 'is-earned' : 'is-locked' }}"
+  data-stage="{{ stage }}" data-rank="{{ rankValue }}"
+  role="img" aria-label="{{ subjectLabel|default('Badge') }} : {{ name|default('Éclaireur') }}{{ level == 'general' ? '' : ' ' ~ level }} — {{ obtained ? 'obtenu' : 'à conquérir' }}">
+  <span class="achievement__mark" aria-hidden="true">
+    <span class="achievement__tail"></span><span class="achievement__tail achievement__tail--right"></span>
+    <span class="achievement__disk">
+      <svg class="achievement__icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+        {% if subject == 'calcul' %}
+          <rect x="7" y="7" width="34" height="34" rx="6"/>
+          <path d="M13 18h10M18 13v10M29 15h7M29 20h7M13 31h10M29 28l7 7M36 28l-7 7"/>
+        {% elseif subject == 'donnees' %}
+          <path d="M8 40h33M10 40V26h7v14M22 40V17h7v23M34 40V9h7v31"/>
+        {% elseif subject == 'espace' %}
+          <path d="M6 38 24 7 42 38Z"/>
+          <path d="m19 30 5-9 5 9zM15 38l4-7M29 31l4 7"/>
+        {% elseif subject == 'observation' %}
+          <circle cx="21" cy="20" r="11"/><path d="m29 29 11 11M17 20h8M21 16v8"/>
+        {% elseif subject == 'strategie' %}
+          <path d="M16 40h24M19 36h18M21 36c0-7 9-10 6-16l-8 3-8-4 5-10 11-2 8 8c5 7 2 14-2 21z"/>
+        {% else %}
+          <path d="M8 10h14v6c0 3 6 3 6 0v-6h12v13h-6c-3 0-3 6 0 6h6v11H26v-6c0-3-6-3-6 0v6H8V27h6c3 0 3-6 0-6H8z"/>
+        {% endif %}
+      </svg>
+    </span>
+    <span class="achievement__stars">
+      {% for star in 1..rankValue %}★{% endfor %}
+    </span>
+  </span>
+  <span class="achievement__grade">{{ level == 'general' ? 'Spécialité' : level }}</span>
+  <span class="achievement__name">{{ name|default('Éclaireur') }}</span>
+  <span class="achievement__status">{{ obtained ? 'Obtenu !' : 'À conquérir' }}</span>
+</div>

@@ -5,56 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Mon espace famille — Logique Progressive</title>
-  <style>
-    :root { font-family: system-ui, sans-serif; color: #23345b; background: #f5f7fc; }
-    body { margin: 0; }
-    * { box-sizing: border-box; }
-    main { max-width: 930px; margin: auto; padding: 30px 22px 65px; }
-    header { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
-    .card { margin-top: 24px; padding: 24px; border: 1px solid #dfe5f0;
-      border-radius: 16px; background: white; }
-    h1 { margin-bottom: 5px; }
-    h2 { font-size: 1.25rem; }
-    .muted { color: #5e6e89; line-height: 1.6; }
-    ul { list-style: none; padding: 0; margin-bottom: 0; }
-    li { padding: 14px; border-bottom: 1px solid #e6eaf2; }
-    li:last-child { border-bottom: 0; }
-    a { color: #293d79; }
-    button { padding: 11px 16px; background: #293d79; color: white; border: 0;
-      border-radius: 10px; cursor: pointer; font: inherit; }
-    .logout { background: white; color: #293d79; border: 1px solid #b8c5da; }
-    .form-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(140px, 1fr);
-      gap: 16px; align-items: end; }
-    label { display: block; font-weight: 650; margin-bottom: 8px; }
-    input, select { font: inherit; width: 100%; padding: 11px; border-radius: 10px;
-      border: 1px solid #aebbd2; background: white; }
-    input:focus, select:focus { outline: 3px solid #cfdbf6; }
-    .notice { padding: 12px 16px; margin: 16px 0; border-radius: 10px; background: #e8f4ec; }
-    .error { padding: 12px 16px; margin: 16px 0; border-radius: 10px;
-      background: #fff0ef; border: 1px solid #dfb1aa; }
-    .child-link { display: flex; justify-content: space-between; gap: 12px;
-      align-items: center; flex-wrap: wrap; text-decoration: none; }
-    .child-link strong { text-decoration: underline; }
-    .invitation-link { width: 100%; padding: 11px; font: inherit; border: 1px solid #aebbd2;
-      border-radius: 10px; background: #f5f7fc; }
-    .invitation-list { padding-left: 20px; list-style: disc; }
-    .invitation-list li { padding: 10px 0; }
-    .small { font-size: .9rem; }
-    .muted-box { padding: 12px; background: #eff3fb; border-radius: 10px; margin: 12px 0; }
-
-    @media (max-width: 620px) { .form-grid { grid-template-columns: 1fr; } }
-  </style>
+  <meta name="theme-color" content="#1E2E5A">
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
 </head>
 <body>
-<main>
-  <header>
-    <a href="{{ path('app_home') }}">← Logique Progressive</a>
-    <form method="post" action="{{ path('app_logout') }}">
-      <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
-      <button class="logout" type="submit">Se déconnecter</button>
-    </form>
-  </header>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-family">
 
+  <p class="eyebrow">Mon tableau de bord</p>
   <h1>Mon espace famille</h1>
   <p class="muted">Connecté en tant que <strong>{{ login }}</strong>.</p>
 
@@ -77,11 +36,11 @@
   {% endif %}
 
   <section class="card">
-    <h2>Profils élèves</h2>
+    <div class="section-title"><h2>🎒 Profils élèves</h2><a href="{{ path('exercise_catalog') }}">Découvrir les exercices →</a></div>
     {% if children is empty %}
       <p class="muted">Aucun élève n'est encore rattaché à votre compte. Ajoutez votre premier profil ci-dessous.</p>
     {% else %}
-      <ul>
+      <ul class="profile-list">
         {% for child in children %}
           <li>
             <a class="child-link" href="{{ path('app_family_learner', {'learnerId': child.id}) }}">
@@ -99,7 +58,7 @@
   </section>
 
   <section class="card">
-    <h2>Ajouter un profil élève</h2>
+    <h2>＋ Ajouter un profil élève</h2>
     <p class="muted">Un prénom ou un pseudonyme suffit : inutile de saisir un nom complet. Le niveau scolaire peut être changé plus tard.</p>
     <form method="post" action="{{ path('app_family_learner_create') }}">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token('create_learner') }}">
@@ -137,7 +96,7 @@
     </section>
 
     <section class="card">
-      <h2>Inviter un autre responsable</h2>
+      <h2>✉ Inviter un autre responsable</h2>
       <p class="muted">Un parent déjà inscrit peut parrainer un nouvel utilisateur. Il peut rejoindre
         la même famille avec accès aux mêmes profils élèves, ou créer une famille indépendante.</p>
       {% for link in app.flashes('invitation_link') %}
@@ -200,5 +159,6 @@
     <a href="{{ path('exercise_catalog') }}">Voir les exercices</a>
   </section>
 </main>
+{% include 'components/_site_footer.html.twig' %}
 </body>
 </html>

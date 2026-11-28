@@ -5,36 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Profil {{ learner.display_name }} — Logique Progressive</title>
-  <style>
-    :root { font-family: system-ui, sans-serif; color: #23345b; background: #f5f7fc; }
-    body { margin: 0; }
-    * { box-sizing: border-box; }
-    main { max-width: 930px; margin: auto; padding: 30px 22px 65px; }
-    h1 { margin-bottom: 5px; }
-    h2 { font-size: 1.24rem; }
-    .card { margin-top: 24px; padding: 24px; border: 1px solid #dfe5f0;
-      border-radius: 16px; background: white; }
-    .muted { color: #5e6e89; line-height: 1.6; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
-    .badge { padding: 17px; border: 1px solid #dfe5f0; border-radius: 12px; }
-    .badge strong { display: block; margin: 6px 0; }
-    .symbol { font-size: 2rem; }
-    label { display: block; font-weight: 650; margin: 15px 0 7px; }
-    input, select { font: inherit; width: 100%; padding: 11px; border: 1px solid #aebbd2;
-      background: white; border-radius: 10px; }
-    input:focus, select:focus { outline: 3px solid #cfdbf6; }
-    button { padding: 11px 16px; margin-top: 18px; font: inherit; font-weight: 650;
-      background: #293d79; color: white; border-radius: 10px; border: 0; cursor: pointer; }
-    ul { padding-left: 20px; }
-    li { margin: 8px 0; }
-    a { color: #293d79; }
-    .notice { padding: 12px 16px; background: #e8f4ec; border-radius: 10px; }
-    .error { padding: 12px 16px; background: #fff0ef; border: 1px solid #dfb1aa; border-radius: 10px; }
-  </style>
+  <meta name="theme-color" content="#1E2E5A">
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
 </head>
 <body>
-<main>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-family">
   <nav><a href="{{ path('app_family') }}">← Mon espace famille</a></nav>
+  <p class="eyebrow">Suivi de l'apprentissage</p>
   <h1>Profil de {{ learner.display_name }}</h1>
   <p class="muted">Niveau scolaire : <strong>{{ learner.grade_level }}</strong></p>
 
@@ -46,7 +25,7 @@
   {% endfor %}
 
   <section class="card">
-    <h2>Commencer les exercices</h2>
+    <h2>▶ Continuer les exercices</h2>
     <p class="muted">Les étoiles, les paliers et les réussites seront enregistrés pour ce profil.
       Vous pourrez changer d'élève depuis l'espace famille.</p>
     <form method="post" action="{{ path('app_family_learner_activate', {'learnerId': learner.id}) }}">
@@ -133,46 +112,54 @@
   </section>
 
   <section class="card">
-    <h2>Badges de spécialité</h2>
-    <div class="grid">
+    <div class="section-title">
+      <h2>🏅 Badges de spécialité</h2>
+      <a href="{{ path('exercise_badges') }}">Catalogue des badges →</a>
+    </div>
+    <div class="badge-group">
       {% for specialty in badges %}
-        <div class="badge">
-          <span class="symbol" aria-hidden="true">{{ specialty.icon }}</span>
-          <strong>{{ specialty.title }}</strong>
-          <p class="muted">{{ specialty.highest }}/3 rangs obtenus</p>
-          {% for badge in specialty.badges %}
-            <p>{{ badge.earned ? '🏅' : '◯' }}
-              {{ badge.title }} : {{ badge.earned ? 'obtenu' : 'à conquérir' }}</p>
-          {% endfor %}
-        </div>
+        <article class="card">
+          <h3>{{ specialty.icon }} {{ specialty.title }}</h3>
+          <p class="muted">{{ specialty.highest }} rang(s) gagné(s) sur 3</p>
+          <div class="achievement-grid">
+            {% for badge in specialty.badges %}
+              {% include 'components/_badge.html.twig' with {
+                group: specialty.code, subjectLabel: specialty.title, grade: 'general',
+                rank: badge.rank, name: badge.title, earned: badge.earned
+              } only %}
+            {% endfor %}
+          </div>
+        </article>
       {% endfor %}
     </div>
-    <p class="muted"><a href="{{ path('exercise_badges', {'niveau': learner.grade_level}) }}">Voir aussi les défis par niveau scolaire</a>.
-      Les badges scolaires individuels seront associés aux exercices une fois leur niveau exact enregistré.</p>
   </section>
 
   <section class="card">
-    <h2>Mes badges par niveau scolaire</h2>
-    <p class="muted">Les badges des classes précédentes restent visibles quand l'élève change de niveau.</p>
+    <h2>🎯 Badges par niveau scolaire</h2>
+    <p class="muted">Les badges des classes déjà pratiquées restent visibles
+      même lorsque l'élève change de niveau.</p>
     {% for collection in schoolBadgeCollections %}
-      <h3>{{ collection.grade }}{% if collection.grade == learner.grade_level %} · classe actuelle{% endif %}</h3>
-      <div class="grid">
-        {% for specialty in collection.specialties %}
-          <div class="badge">
-            <span class="symbol" aria-hidden="true">{{ specialty.icon }}</span>
-            <strong>{{ specialty.title }}</strong>
+      <div class="badge-collection">
+        <h3>{{ collection.grade }}{% if collection.grade == learner.grade_level %} · classe actuelle{% endif %}</h3>
+        <div class="badge-group">
+          {% for specialty in collection.specialties %}
             {% if specialty.available %}
-              <p class="muted">{{ specialty.highest }}/3 rangs obtenus au niveau {{ collection.grade }}</p>
-              {% for badge in specialty.badges %}
-                <p>{{ badge.earned ? '🏅' : '◯' }}
-                  {{ badge.name }} {{ collection.grade }} :
-                  {{ badge.earned ? 'obtenu' : badge.remainingSuccesses ~ ' réussite(s) à compléter' }}</p>
-              {% endfor %}
-            {% else %}
-              <p class="muted">Exercices de ce niveau encore en préparation.</p>
+              <article class="card">
+                <h4>{{ specialty.icon }} {{ specialty.title }}</h4>
+                <div class="achievement-grid">
+                  {% for badge in specialty.badges %}
+                    {% include 'components/_badge.html.twig' with {
+                      group: specialty.code, subjectLabel: specialty.title,
+                      grade: collection.grade, rank: badge.rank,
+                      name: badge.name, earned: badge.earned
+                    } only %}
+                  {% endfor %}
+                </div>
+                <p class="muted small">{{ specialty.successes }} réussite(s) de ce niveau.</p>
+              </article>
             {% endif %}
-          </div>
-        {% endfor %}
+          {% endfor %}
+        </div>
       </div>
     {% endfor %}
   </section>
@@ -192,5 +179,6 @@
     {% endif %}
   </section>
 </main>
+{% include 'components/_site_footer.html.twig' %}
 </body>
 </html>
