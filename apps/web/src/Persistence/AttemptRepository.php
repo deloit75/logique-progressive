@@ -175,6 +175,41 @@ final class AttemptRepository
     }
 
     /**
+     * Vue des mêmes paliers que la progression en session, mais reconstruite
+     * depuis les tentatives persistantes d'un seul élève.
+     *
+     * @return array<string,mixed>
+     */
+    public function stateForLearner(int $learnerId): array
+    {
+        if ($learnerId < 1) {
+            return ['count' => 0, 'groups' => [], 'byModel' => []];
+        }
+
+        $state = ['count' => 0, 'groups' => [], 'byModel' => []];
+        foreach ($this->progressForLearner($learnerId) as $row) {
+            $count = (int) $row['attempts_count'];
+            $state['count'] += $count;
+            $state['groups'][(string) $row['group_code']] = [
+                'count' => $count,
+                'tier' => (int) $row['difficulty_tier'],
+                'best' => (int) $row['best_stars'],
+            ];
+        }
+
+        $query = $this->database->connect()->prepare(
+            'SELECT template_slug, COUNT(*) AS attempts_count FROM lp_attempt
+             WHERE learner_id = :learner_id GROUP BY template_slug'
+        );
+        $query->execute(['learner_id' => $learnerId]);
+        foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $state['byModel'][(string) $row['template_slug']] = (int) $row['attempts_count'];
+        }
+
+        return $state;
+    }
+
+    /**
      * L'utilisateur ne peut pas forcer l'enregistrement de donnees arbitraires
      * ou gigantesques par une question libre.
      *

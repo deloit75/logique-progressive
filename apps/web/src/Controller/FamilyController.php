@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Achievement\BadgeRepository;
+use App\Achievement\SchoolBadgeRepository;
 use App\Persistence\AccountRepository;
 use App\Persistence\FamilyRepository;
 use App\Persistence\InvitationRepository;
 use App\Persistence\AttemptRepository;
 use App\Persistence\LearnerRepository;
 use App\Security\GuardianUser;
+use App\Security\ActiveLearnerContext;
 use InvalidArgumentException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -23,6 +25,8 @@ final class FamilyController extends AbstractController
 {
     #[Route('/famille', name: 'app_family', methods: ['GET'])]
     public function index(
+        Request $request,
+        ActiveLearnerContext $activeLearner,
         LearnerRepository $learners,
         FamilyRepository $families,
         InvitationRepository $invitations,
@@ -33,6 +37,7 @@ final class FamilyController extends AbstractController
         $response = $this->render('family/index.html.twig', [
             'login' => $user->getUserIdentifier(),
             'children' => $learners->forGuardian($user->getId()),
+            'activeLearner' => $activeLearner->resolve($request, $user),
             'grades' => AccountRepository::gradeLevels(),
             'familiesReady' => $families->isReady(),
             'guardians' => $families->guardians($user->getId()),
@@ -84,6 +89,7 @@ final class FamilyController extends AbstractController
         LearnerRepository $learners,
         AttemptRepository $attempts,
         BadgeRepository $badges,
+        SchoolBadgeRepository $schoolBadges,
     ): Response {
         $user = $this->guardian();
         $learner = $learners->findForGuardian($user->getId(), $learnerId);
@@ -98,6 +104,7 @@ final class FamilyController extends AbstractController
             'history' => $attempts->recentForLearner($learnerId, 20),
             'progress' => $attempts->progressForLearner($learnerId),
             'badges' => $badges->forLearner($learnerId),
+            'schoolBadges' => $schoolBadges->forLearner($learnerId, (string) $learner['grade_level']),
         ]);
         $response->headers->set('Cache-Control', 'private, no-store');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
@@ -148,6 +155,49 @@ final class FamilyController extends AbstractController
         }
 
         return $this->redirectToRoute('app_family_learner', ['learnerId' => $learnerId]);
+    }
+
+    #[Route(
+        '/famille/eleves/{learnerId}/travailler',
+        name: 'app_family_learner_activate',
+        requirements: ['learnerId' => '[1-9][0-9]*'],
+        methods: ['POST']
+    )]
+    public function activate(
+        int $learnerId,
+        Request $request,
+        ActiveLearnerContext $activeLearner,
+    ): Response {
+        $user = $this->guardian();
+
+        if (!$this->isCsrfTokenValid(
+            'activate_learner_'.$learnerId,
+            (string) $request->request->get('_csrf_token', ''),
+        )) {
+            throw $this->createAccessDeniedException('Formulaire non autorisé.');
+        }
+
+        if (!$activeLearner->select($request, $user, $learnerId)) {
+            throw $this->createNotFoundException('Profil introuvable.');
+        }
+
+        return $this->redirectToRoute('exercise_catalog');
+    }
+
+    #[Route('/famille/eleves/arreter', name: 'app_family_learner_stop', methods: ['POST'])]
+    public function stop(Request $request, ActiveLearnerContext $activeLearner): Response
+    {
+        $this->guardian();
+        if (!$this->isCsrfTokenValid(
+            'stop_learner',
+            (string) $request->request->get('_csrf_token', ''),
+        )) {
+            throw $this->createAccessDeniedException('Formulaire non autorisé.');
+        }
+
+        $activeLearner->clear($request);
+
+        return $this->redirectToRoute('app_family');
     }
 
     private function guardian(): GuardianUser

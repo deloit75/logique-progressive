@@ -42,6 +42,16 @@
 <body>
 <main>
   <nav><a href="{{ path('exercise_catalog') }}">← Tous les exercices</a></nav>
+  {% if activeLearner is not null %}
+    <div class="progress" role="status">🎒 Tu travailles pour
+      <strong>{{ activeLearner.display_name }}</strong>.
+      Les étoiles seront sauvegardées dans ce profil.
+      {% if challengeGrade is not null %}Défi de niveau {{ challengeGrade }}.{% endif %}
+      <a href="{{ path('app_family') }}">Changer d'élève</a>.</div>
+  {% else %}
+    <div class="progress">Mode découverte : progression provisoire.
+      <a href="{{ path('app_family') }}">Choisir un profil élève</a>.</div>
+  {% endif %}
   <p class="muted">{{ metadata.level }} · {{ metadata.subject }} · {{ metadata.duration }} min environ</p>
   <h1>{{ metadata.icon }} {{ metadata.title }}</h1>
   <p class="muted"><strong>Objectif :</strong> {{ metadata.skill }}.</p>
@@ -74,6 +84,7 @@
   {% if results is null %}
     <form method="post" action="{{ path('exercise_play', {slug: slug}) }}">
       <input type="hidden" name="token" value="{{ token }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('exercise_' ~ slug) }}">
       {% for step in steps %}
         <fieldset>
           <legend>{{ loop.index }}. {{ step.question }} <span class="points">({{ step.weight }} {{ step.weight == 1 ? 'point' : 'points' }})</span></legend>
@@ -133,7 +144,9 @@
     </div>
   {% endif %}
 
-  <p class="muted">Prototype : seuls les scores et les paliers de cette session sont conservés. Aucun compte, aucune cagnotte ni crédit de temps d’écran.</p>
+  <p class="muted">{{ activeLearner is not null
+      ? 'Les tentatives et badges sont conservés pour le profil élève. Aucun crédit de temps d’écran.'
+      : 'Mode découverte : résultats conservés uniquement dans ce navigateur, sans crédit de temps d’écran.' }}</p>
 </main>
 </body>
 </html>

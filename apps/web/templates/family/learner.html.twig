@@ -46,6 +46,16 @@
   {% endfor %}
 
   <section class="card">
+    <h2>Commencer les exercices</h2>
+    <p class="muted">Les étoiles, les paliers et les réussites seront enregistrés pour ce profil.
+      Vous pourrez changer d'élève depuis l'espace famille.</p>
+    <form method="post" action="{{ path('app_family_learner_activate', {'learnerId': learner.id}) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('activate_learner_' ~ learner.id) }}">
+      <button type="submit">Travailler avec {{ learner.display_name }}</button>
+    </form>
+  </section>
+
+  <section class="card">
     <h2>Modifier le profil</h2>
     <p class="muted">Changer la classe ne change pas les résultats déjà obtenus.</p>
     <form method="post" action="{{ path('app_family_learner_update', {'learnerId': learner.id}) }}">
@@ -66,7 +76,7 @@
   <section class="card">
     <h2>Progression enregistrée</h2>
     {% if progress is empty %}
-      <p class="muted">Aucune progression permanente pour le moment. Le raccordement des exercices aux profils est la prochaine étape.</p>
+      <p class="muted">Aucun exercice enregistré pour l'instant. Cliquez sur « Travailler avec » pour commencer.</p>
     {% else %}
       <ul>
         {% for item in progress %}
@@ -95,6 +105,28 @@
     </div>
     <p class="muted"><a href="{{ path('exercise_badges', {'niveau': learner.grade_level}) }}">Voir aussi les défis par niveau scolaire</a>.
       Les badges scolaires individuels seront associés aux exercices une fois leur niveau exact enregistré.</p>
+  </section>
+
+  <section class="card">
+    <h2>Badges du niveau {{ learner.grade_level }}</h2>
+    <div class="grid">
+      {% for specialty in schoolBadges.specialties %}
+        <div class="badge">
+          <span class="symbol" aria-hidden="true">{{ specialty.icon }}</span>
+          <strong>{{ specialty.title }}</strong>
+          {% if specialty.available %}
+            <p class="muted">{{ specialty.highest }}/3 rangs obtenus au niveau {{ learner.grade_level }}</p>
+            {% for badge in specialty.badges %}
+              <p>{{ badge.earned ? '🏅' : '◯' }}
+                {{ badge.name }} {{ learner.grade_level }} :
+                {{ badge.earned ? 'obtenu' : badge.remainingSuccesses ~ ' réussite(s) à compléter' }}</p>
+            {% endfor %}
+          {% else %}
+            <p class="muted">Exercices du niveau {{ learner.grade_level }} encore en préparation.</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
   </section>
 
   <section class="card">

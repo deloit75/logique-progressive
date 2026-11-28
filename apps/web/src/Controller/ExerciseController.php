@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Exercise\ExerciseLibrary;
+use App\Exercise\ExerciseGradeResolver;
+use App\Persistence\AttemptRepository;
+use App\Security\ActiveLearnerContext;
+use App\Security\GuardianUser;
+use Throwable;
 use App\Exercise\ExerciseScorer;
 use App\Exercise\ExerciseScaffolder;
 use App\Exercise\ExerciseToken;
@@ -21,7 +26,11 @@ final class ExerciseController extends AbstractController
         Request $request,
         ExerciseLibrary $library,
         ProgressTracker $progress,
+        ActiveLearnerContext $activeLearner,
+        AttemptRepository $attempts,
     ): Response {
+        $learner = $activeLearner->resolve($request, $this->getUser() instanceof GuardianUser
+            ? $this->getUser() : null);
         $requested = $request->query->all()['niveau'] ?? 'tous';
         $level = is_string($requested) && in_array($requested, ['cm2', '6e'], true)
             ? $requested
@@ -38,7 +47,8 @@ final class ExerciseController extends AbstractController
         }
 
         $stored = $request->getSession()->get(ProgressTracker::SESSION_KEY, []);
-        $state = is_array($stored) ? $stored : [];
+        $state = $learner !== null ? $attempts->stateForLearner((int) $learner['id'])
+            : (is_array($stored) ? $stored : []);
         $suggestedSlug = $progress->recommend($state, $all);
 
         return $this->render('exercise/catalog.html.twig', [
@@ -47,6 +57,7 @@ final class ExerciseController extends AbstractController
             'progress' => $progress->overview($state),
             'suggestedSlug' => $suggestedSlug,
             'suggested' => $suggestedSlug === null ? null : $all[$suggestedSlug],
+            'activeLearner' => $learner,
         ]);
     }
 
@@ -55,9 +66,14 @@ final class ExerciseController extends AbstractController
         Request $request,
         ExerciseLibrary $library,
         ProgressTracker $tracker,
+        ActiveLearnerContext $activeLearner,
+        AttemptRepository $attempts,
     ): Response {
+        $learner = $activeLearner->resolve($request, $this->getUser() instanceof GuardianUser
+            ? $this->getUser() : null);
         $stored = $request->getSession()->get(ProgressTracker::SESSION_KEY, []);
-        $state = is_array($stored) ? $stored : [];
+        $state = $learner !== null ? $attempts->stateForLearner((int) $learner['id'])
+            : (is_array($stored) ? $stored : []);
         $all = $library->all();
         $suggestedSlug = $tracker->recommend($state, $all);
 
@@ -65,6 +81,7 @@ final class ExerciseController extends AbstractController
             'progress' => $tracker->overview($state),
             'suggestedSlug' => $suggestedSlug,
             'suggested' => $suggestedSlug === null ? null : $all[$suggestedSlug],
+            'activeLearner' => $learner,
         ]);
     }
 
@@ -77,6 +94,9 @@ final class ExerciseController extends AbstractController
         ExerciseScorer $scorer,
         ExerciseScaffolder $scaffolder,
         ProgressTracker $progress,
+        ExerciseGradeResolver $gradeResolver,
+        ActiveLearnerContext $activeLearner,
+        AttemptRepository $attempts,
     ): Response {
         $metadata = $library->find($slug);
         if ($metadata === null) {
@@ -85,7 +105,11 @@ final class ExerciseController extends AbstractController
 
         $session = $request->getSession();
         $stored = $session->get(ProgressTracker::SESSION_KEY, []);
-        $state = is_array($stored) ? $stored : [];
+        $learner = $activeLearner->resolve($request, $this->getUser() instanceof GuardianUser
+            ? $this->getUser() : null);
+        $learnerId = $learner === null ? null : (int) $learner['id'];
+        $state = $learnerId !== null ? $attempts->stateForLearner($learnerId)
+            : (is_array($stored) ? $stored : []);
 
         $error = null;
         $results = null;
@@ -94,19 +118,42 @@ final class ExerciseController extends AbstractController
         $params = null;
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(
+                'exercise_'.$slug,
+                (string) $request->request->get('_csrf_token', ''),
+            )) {
+                throw $this->createAccessDeniedException('Formulaire non autorisé.');
+            }
+
             $post = $request->request->all();
             $candidate = $post['token'] ?? null;
             $token = is_string($candidate) ? $candidate : '';
             $params = $tokens->verify($token, $slug, (int) $metadata['version']);
 
+            // Le jeton du défi est signé pour un élève précis. Un changement
+            // de profil entre l'ouverture et la soumission invalide le défi.
+            if ($params !== null) {
+                $signedLearner = $params['learner'] ?? null;
+                if ($learnerId !== null && $signedLearner !== $learnerId
+                    || $learnerId === null && $signedLearner !== null) {
+                    $params = null;
+                }
+            }
+
             if ($params === null) {
-                $error = 'Cet exercice a expiré ou a été modifié. Un nouveau défi est proposé.';
+                $error = 'Cet exercice a expiré, a été modifié ou appartient à un autre profil. Un nouveau défi est proposé.';
             }
         }
 
         if ($params === null) {
             $tier = $progress->tier($state, $slug);
             $params = $library->generateParameters($slug, $tier);
+            if ($learnerId !== null) {
+                $params['learner'] = $learnerId;
+                $params['grade'] = $gradeResolver->forChallenge(
+                    $slug, (string) $learner['grade_level'],
+                );
+            }
             $token = $tokens->issue($slug, (int) $metadata['version'], $params);
         }
 
@@ -118,15 +165,36 @@ final class ExerciseController extends AbstractController
             $answers = is_array($post['answers'] ?? null) ? $post['answers'] : [];
             $results = $scorer->grade($askedSteps, $answers);
 
-            $record = $progress->record($state, $slug, $results['stars'], $token);
-            if ($record['recorded']) {
-                $state = $record['state'];
-                $session->set(ProgressTracker::SESSION_KEY, $state);
-                $progressMessage = $record['tierChanged']
-                    ? 'Ton palier évolue pour les prochains exercices de cette compétence !'
-                    : 'Cette tentative est prise en compte dans ta progression.';
+            if ($learnerId !== null) {
+                $previousTier = $progress->tier($state, $slug);
+                try {
+                    $record = $attempts->record($learnerId, $slug, $token, $answers);
+                    $state = $attempts->stateForLearner($learnerId);
+                    if ($record['recorded']) {
+                        $progressMessage = $previousTier !== $progress->tier($state, $slug)
+                            ? 'Résultat sauvegardé pour '.$learner['display_name']
+                                .' : ton palier évolue !'
+                            : 'Résultat sauvegardé durablement pour '.$learner['display_name'].'.';
+                    } else {
+                        $progressMessage = 'Cette tentative avait déjà été enregistrée '
+                            .'(score initial : '.$record['stars'].'/5 étoiles).';
+                    }
+                } catch (Throwable) {
+                    // Ne jamais annoncer une sauvegarde si elle a échoué.
+                    $error = 'La correction est disponible, mais la sauvegarde du résultat '
+                        .'a échoué. Recommence le défi pour enregistrer ta progression.';
+                }
             } else {
-                $progressMessage = 'Cette tentative a déjà été comptabilisée pour ta progression.';
+                $record = $progress->record($state, $slug, $results['stars'], $token);
+                if ($record['recorded']) {
+                    $state = $record['state'];
+                    $session->set(ProgressTracker::SESSION_KEY, $state);
+                    $progressMessage = $record['tierChanged']
+                        ? 'Ton palier évolue pour les prochains exercices de cette compétence !'
+                        : 'Cette tentative est prise en compte dans ta progression provisoire.';
+                } else {
+                    $progressMessage = 'Cette tentative a déjà été comptabilisée pour ta progression.';
+                }
             }
         }
 
@@ -153,6 +221,8 @@ final class ExerciseController extends AbstractController
             'progressMessage' => $progressMessage,
             'nextSlug' => $nextSlug,
             'next' => $nextSlug === null ? null : $all[$nextSlug],
+            'activeLearner' => $learner,
+            'challengeGrade' => is_string($params['grade'] ?? null) ? $params['grade'] : null,
         ]);
     }
 }

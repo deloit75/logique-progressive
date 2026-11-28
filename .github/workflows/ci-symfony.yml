@@ -45,6 +45,7 @@ jobs:
           php tests/security_smoke.php
           php tests/family_smoke.php
           php tests/invitations_smoke.php
+          php tests/learner_context_smoke.php
       - name: Configuration Symfony et routes privees
         working-directory: apps/web
         env:
@@ -56,12 +57,14 @@ jobs:
           # Fichier local vide pour le runtime Symfony ; aucun secret dans Git.
           touch .env
           php bin/console lint:yaml config/packages/security.yaml config/packages/framework.yaml
-          php bin/console lint:twig templates/family/index.html.twig templates/family/learner.html.twig templates/security/invitation.html.twig templates/security/invitation_done.html.twig
+          php bin/console lint:twig templates/family/index.html.twig templates/family/learner.html.twig templates/security/invitation.html.twig templates/security/invitation_done.html.twig templates/exercise/atelier.html.twig templates/exercise/catalog.html.twig templates/exercise/progress.html.twig
           php bin/console debug:router app_login
           php bin/console debug:router app_family
           php bin/console debug:router app_family_learner_create
           php bin/console debug:router app_family_learner
           php bin/console debug:router app_family_learner_update
+          php bin/console debug:router app_family_learner_activate
+          php bin/console debug:router app_family_learner_stop
           php bin/console debug:router app_family_invite_create
           php bin/console debug:router app_family_invite_approve
           php bin/console debug:router app_invitation_registration
@@ -104,7 +107,12 @@ jobs:
             echo "La consultation des profils doit être inaccessible aux visiteurs anonymes, code: $code"
             exit 1
           fi
-          echo "OK : connexion HTTP, CSRF, creation et consultation eleve protegees."
+          code=$(curl --silent --max-time 5 -X POST -o /dev/null -w '%{http_code}' http://127.0.0.1:8098/famille/eleves/123/travailler)
+          if [ "$code" != 302 ]; then
+            echo "La sélection d'un élève doit être inaccessible aux visiteurs anonymes, code: $code"
+            exit 1
+          fi
+          echo "OK : connexion HTTP, CSRF, creation, consultation et selection eleve protegees."
 
 
   invitations:
@@ -159,3 +167,6 @@ jobs:
       - name: Controle final du schema
         working-directory: apps/web
         run: php bin/console app:db:preflight-invitations --no-ansi
+      - name: Eleves supervises, exercices et badges persistants
+        working-directory: apps/web
+        run: php tests/learner_persistence_integration.php

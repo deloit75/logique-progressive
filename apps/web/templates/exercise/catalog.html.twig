@@ -36,12 +36,25 @@
   <section class="heading">
     <p class="muted">Première bibliothèque · CM2 à 6e</p>
     <h1>Choisis ton défi</h1>
-    <p class="muted">Les défis renouvellent leurs données, et certains changent même de méthode lorsque tu recommences. Tu avances par étapes, puis tu découvres la démarche et les notions utilisées. Aucun compte n’est nécessaire pour cette démonstration.</p>
+    <p class="muted">Les défis renouvellent leurs données et font progresser ta méthode. Tu avances par étapes, puis tu découvres les corrections expliquées.</p>
   </section>
+  {% if activeLearner is not null %}
+    <section class="progress" role="status">
+      <strong>🎒 Profil sélectionné : {{ activeLearner.display_name }}</strong>
+      — classe {{ activeLearner.grade_level }}.
+      Les résultats sont enregistrés durablement dans son profil.
+      <a href="{{ path('app_family') }}">Changer d'élève</a>.
+    </section>
+  {% else %}
+    <section class="recommend">
+      <strong>Mode découverte :</strong> les résultats de cette session ne sont pas sauvegardés durablement.
+      <a href="{{ path('app_family') }}">Sélectionner un profil élève</a>.
+    </section>
+  {% endif %}
   <p class="muted"><a href="{{ path('exercise_badges') }}">🏅 Découvrir les badges de réussite</a></p>
   <section class="progress" aria-label="Progression provisoire">
     <strong>Mon parcours :</strong>
-    {{ progress.count }} {{ progress.count == 1 ? 'exercice corrigé' : 'exercices corrigés' }} dans cette session.
+    {{ progress.count }} {{ progress.count == 1 ? 'exercice corrigé' : 'exercices corrigés' }} {{ activeLearner is not null ? 'sauvegardés' : 'dans cette session' }}.
     <a href="{{ path('exercise_progress') }}">Voir ma progression</a>
   </section>
   {% if progress.count > 0 and suggestedSlug is not null %}
@@ -72,7 +85,9 @@
     <a href="{{ path('exercise_crystals') }}">Le mystère des cristaux</a>.
     Il reste disponible dans cette première version.
   </div>
-  <p class="muted">La progression est conservée uniquement dans la session de ce navigateur. Aucun compte, aucune cagnotte et aucun crédit de temps d’écran.</p>
+  <p class="muted">{{ activeLearner is not null
+      ? 'Les résultats sont enregistrés pour l’élève choisi. Aucun crédit de temps d’écran n’est attribué.'
+      : 'La progression reste provisoire dans ce navigateur. Aucun crédit de temps d’écran.' }}</p>
 </main>
 </body>
 </html>

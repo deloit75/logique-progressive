@@ -25,8 +25,17 @@
 <main>
   <nav><a href="{{ path('exercise_catalog') }}">← Catalogue des exercices</a></nav>
   <h1>Ma progression</h1>
+  {% if activeLearner is not null %}
+    <p class="recommend" role="status">🎒 Progression durable de
+      <strong>{{ activeLearner.display_name }}</strong>
+      · <a href="{{ path('app_family_learner', {'learnerId': activeLearner.id}) }}">Voir ses badges et son historique</a>
+      · <a href="{{ path('app_family') }}">Changer d'élève</a></p>
+  {% else %}
+    <p class="recommend">Mode découverte : résultats limités à cette session.
+      <a href="{{ path('app_family') }}">Sélectionner un élève</a>.</p>
+  {% endif %}
   <p class="stat">{{ progress.count }} {{ progress.count == 1 ? 'exercice comptabilisé' : 'exercices comptabilisés' }}</p>
-  <p class="muted">Ce tableau de bord suit provisoirement quatre familles de compétences dans la session en cours. Les paliers ne représentent pas une classe scolaire ni une évaluation définitive.</p>
+  <p class="muted">Ce tableau de bord suit quatre familles de compétences {{ activeLearner is not null ? 'enregistrées pour ce profil' : 'dans la session en cours' }}. Les paliers ne constituent pas une certification scolaire.</p>
   <section class="grid" aria-label="Progression par compétence">
     {% for group in progress.groups %}
       <article class="card">
@@ -46,7 +55,9 @@
       <p><a class="button" href="{{ path('exercise_play', {slug: suggestedSlug}) }}">Essayer ce défi</a></p>
     </section>
   {% endif %}
-  <p class="muted">Les résultats sont liés à la session de ce navigateur et peuvent disparaître à son expiration. Aucun compte n’est créé, aucune minute d’écran n’est créditée, et ces résultats ne constituent pas une progression sauvegardée à long terme.</p>
+  <p class="muted">{{ activeLearner is not null
+      ? 'Ces résultats sont conservés dans le profil élève en MariaDB. Aucun crédit automatique de temps d’écran.'
+      : 'Ces résultats anonymes peuvent disparaître avec la session. Aucun crédit de temps d’écran.' }}</p>
 </main>
 </body>
 </html>

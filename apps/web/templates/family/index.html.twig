@@ -65,6 +65,17 @@
     <p class="error" role="alert">{{ message }}</p>
   {% endfor %}
 
+  {% if activeLearner is not null %}
+    <section class="card" role="status">
+      <strong>🎒 En cours : {{ activeLearner.display_name }}</strong>
+      <p class="muted">Les prochains exercices seront sauvegardés dans son profil.</p>
+      <form method="post" action="{{ path('app_family_learner_stop') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('stop_learner') }}">
+        <button type="submit">Arrêter cette session élève</button>
+      </form>
+    </section>
+  {% endif %}
+
   <section class="card">
     <h2>Profils élèves</h2>
     {% if children is empty %}
@@ -77,6 +88,10 @@
               <strong>{{ child.display_name }}</strong>
               <span>Niveau {{ child.grade_level }} · Voir le profil</span>
             </a>
+            <form method="post" action="{{ path('app_family_learner_activate', {'learnerId': child.id}) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token('activate_learner_' ~ child.id) }}">
+              <button type="submit">Faire des exercices pour {{ child.display_name }}</button>
+            </form>
           </li>
         {% endfor %}
       </ul>
@@ -181,7 +196,7 @@
 
   <section class="card">
     <h2>Et ensuite ?</h2>
-    <p class="muted">La prochaine étape reliera les exercices aux profils : chaque enfant retrouvera alors ses tentatives, sa progression et ses badges personnels.</p>
+    <p class="muted">Sélectionnez un élève pour enregistrer immédiatement ses exercices, étoiles et badges. Sans profil actif, les exercices restent anonymes et provisoires.</p>
     <a href="{{ path('exercise_catalog') }}">Voir les exercices</a>
   </section>
 </main>
