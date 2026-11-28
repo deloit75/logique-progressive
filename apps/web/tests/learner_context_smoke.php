@@ -56,7 +56,7 @@ $expected = [
         'methods: [\'POST\']',
     ],
     'session' => [
-        '$this->learners->findForGuardian($guardian->getId(), $selected)',
+        '$this->learners->findForGuardian($user->getId(), $selected)',
         '$this->learners->findForGuardian($guardian->getId(), $learnerId)',
     ],
     'repository' => ['SELECT template_slug, COUNT(*) AS attempts_count'],

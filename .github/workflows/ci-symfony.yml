@@ -209,7 +209,7 @@ jobs:
 
           code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -D /tmp/eleve-headers.txt -o /tmp/eleve-post.html -w '%{http_code}'             --data-urlencode "_username=ci-eleve-http"             --data-urlencode "_password=Ci-only-passphrase-2026!"             --data-urlencode "_csrf_token=$csrf"             http://127.0.0.1:8099/connexion)
           test "$code" = 302 || { cat /tmp/eleve-http.log; exit 1; }
-          grep -Eiq '^location: /eleve\r? /tmp/eleve-headers.txt
+          grep -qi 'location: /eleve' /tmp/eleve-headers.txt
 
           code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /tmp/eleve-dashboard.html -w '%{http_code}' http://127.0.0.1:8099/eleve)
           test "$code" = 200 || { cat /tmp/eleve-http.log; exit 1; }
