@@ -30,6 +30,12 @@ final class ProgressTracker
         'espace' => 'Géométrie et repérage',
     ];
 
+    /** Famille de competence stable pour la progression persistante. */
+    public function groupFor(string $slug): ?string
+    {
+        return self::GROUPS[$slug] ?? null;
+    }
+
     public function tier(array $state, string $slug): int
     {
         $group = self::GROUPS[$slug] ?? null;

@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Persistence;
+
+use App\Infrastructure\Database\DatabaseConnection;
+use InvalidArgumentException;
+use PDO;
+
+/**
+ * Backend uniquement : aucun utilisateur ne peut creer de profil par URL.
+ * La future couche d'authentification determinera qui peut appeler ces methodes.
+ */
+final class LearnerRepository
+{
+    private const GRADES = [
+        'CP', 'CE1', 'CE2', 'CM1', 'CM2', '6e', '5e', '4e', '3e', '2de', '1re', 'Tle',
+    ];
+
+    public function __construct(private readonly DatabaseConnection $database)
+    {
+    }
+
+    public function create(string $displayName, string $grade): int
+    {
+        $displayName = trim($displayName);
+
+        if ($displayName === '' || strlen($displayName) > 80
+            || !in_array($grade, self::GRADES, true)) {
+            throw new InvalidArgumentException('Nom de profil ou niveau scolaire invalide.');
+        }
+
+        $statement = $this->database->connect()->prepare(
+            'INSERT INTO lp_learner (display_name, grade_level)
+             VALUES (:display_name, :grade_level)'
+        );
+        $statement->execute([
+            'display_name' => $displayName,
+            'grade_level' => $grade,
+        ]);
+
+        return (int) $this->database->connect()->lastInsertId();
+    }
+
+    /** @return array<string, mixed>|null */
+    public function find(int $learnerId): ?array
+    {
+        if ($learnerId < 1) {
+            return null;
+        }
+
+        $statement = $this->database->connect()->prepare(
+            'SELECT id, display_name, grade_level, linked_account_id
+             FROM lp_learner WHERE id = :learner_id'
+        );
+        $statement->execute(['learner_id' => $learnerId]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($row) ? $row : null;
+    }
+
+    /**
+     * Lecture bornee a un compte responsable authentifie et autorise.
+     * L'identifiant doit etre celui de la session de securite, jamais du POST.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function forGuardian(int $guardianAccountId): array
+    {
+        if ($guardianAccountId < 1) {
+            return [];
+        }
+
+        $statement = $this->database->connect()->prepare(
+            'SELECT l.id, l.display_name, l.grade_level
+             FROM lp_learner l
+             JOIN lp_guardian_learner gl ON gl.learner_id = l.id
+             WHERE gl.guardian_account_id = :guardian_id
+             ORDER BY l.display_name, l.id'
+        );
+        $statement->execute(['guardian_id' => $guardianAccountId]);
+
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+}
