@@ -18,7 +18,10 @@ final class LearnerRepository
         'CP', 'CE1', 'CE2', 'CM1', 'CM2', '6e', '5e', '4e', '3e', '2de', '1re', 'Tle',
     ];
 
-    public function __construct(private readonly DatabaseConnection $database)
+    public function __construct(
+        private readonly DatabaseConnection $database,
+        private readonly FamilyRepository $families,
+    )
     {
     }
 
@@ -67,13 +70,17 @@ final class LearnerRepository
             return null;
         }
 
-        $statement = $this->database->connect()->prepare(
-            'SELECT l.id, l.display_name, l.grade_level
-             FROM lp_learner l
-             JOIN lp_guardian_learner gl ON gl.learner_id = l.id
-             WHERE gl.guardian_account_id = :guardian_id
-               AND l.id = :learner_id'
-        );
+        $sql = $this->families->isReady()
+            ? 'SELECT l.id, l.display_name, l.grade_level
+               FROM lp_learner l
+               JOIN lp_family_learner fl ON fl.learner_id = l.id
+               JOIN lp_family_member fm ON fm.family_id = fl.family_id
+               WHERE fm.account_id = :guardian_id AND l.id = :learner_id'
+            : 'SELECT l.id, l.display_name, l.grade_level
+               FROM lp_learner l
+               JOIN lp_guardian_learner gl ON gl.learner_id = l.id
+               WHERE gl.guardian_account_id = :guardian_id AND l.id = :learner_id';
+        $statement = $this->database->connect()->prepare($sql);
         $statement->execute([
             'guardian_id' => $guardianAccountId,
             'learner_id' => $learnerId,
@@ -103,13 +110,17 @@ final class LearnerRepository
         $db = $this->database->connect();
 
         // La jointure empêche toute modification d'un élève d'une autre famille.
-        $statement = $db->prepare(
-            'UPDATE lp_learner l
-             JOIN lp_guardian_learner gl ON gl.learner_id = l.id
-             SET l.display_name = :name, l.grade_level = :grade
-             WHERE l.id = :learner_id
-               AND gl.guardian_account_id = :guardian_id'
-        );
+        $sql = $this->families->isReady()
+            ? 'UPDATE lp_learner l
+               JOIN lp_family_learner fl ON fl.learner_id = l.id
+               JOIN lp_family_member fm ON fm.family_id = fl.family_id
+               SET l.display_name = :name, l.grade_level = :grade
+               WHERE l.id = :learner_id AND fm.account_id = :guardian_id'
+            : 'UPDATE lp_learner l
+               JOIN lp_guardian_learner gl ON gl.learner_id = l.id
+               SET l.display_name = :name, l.grade_level = :grade
+               WHERE l.id = :learner_id AND gl.guardian_account_id = :guardian_id';
+        $statement = $db->prepare($sql);
         $statement->execute([
             'name' => $displayName,
             'grade' => $grade,
@@ -133,13 +144,18 @@ final class LearnerRepository
             return [];
         }
 
-        $statement = $this->database->connect()->prepare(
-            'SELECT l.id, l.display_name, l.grade_level
-             FROM lp_learner l
-             JOIN lp_guardian_learner gl ON gl.learner_id = l.id
-             WHERE gl.guardian_account_id = :guardian_id
-             ORDER BY l.display_name, l.id'
-        );
+        $sql = $this->families->isReady()
+            ? 'SELECT l.id, l.display_name, l.grade_level
+               FROM lp_learner l
+               JOIN lp_family_learner fl ON fl.learner_id = l.id
+               JOIN lp_family_member fm ON fm.family_id = fl.family_id
+               WHERE fm.account_id = :guardian_id ORDER BY l.display_name, l.id'
+            : 'SELECT l.id, l.display_name, l.grade_level
+               FROM lp_learner l
+               JOIN lp_guardian_learner gl ON gl.learner_id = l.id
+               WHERE gl.guardian_account_id = :guardian_id
+               ORDER BY l.display_name, l.id';
+        $statement = $this->database->connect()->prepare($sql);
         $statement->execute(['guardian_id' => $guardianAccountId]);
 
         return $statement->fetchAll(PDO::FETCH_ASSOC);

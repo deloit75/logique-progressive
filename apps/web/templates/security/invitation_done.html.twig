@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Inscription enregistrée — Logique Progressive</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #23345b; background: #f5f7fc; }
+    body { margin: 0; }
+    main { max-width: 560px; margin: 10vh auto; padding: 24px; }
+    .card { background: white; border: 1px solid #dfe5f0; border-radius: 18px; padding: 30px; }
+    a { color: #293d79; }
+    p { line-height: 1.65; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>Inscription enregistrée</h1>
+    {% for message in app.flashes('registration_result') %}
+      <p role="status">{{ message }}</p>
+    {% else %}
+      <p>L'inscription n'est plus en cours sur cette page.</p>
+    {% endfor %}
+    <p><a href="{{ path('app_login') }}">Accéder à la connexion</a></p>
+  </div>
+</main>
+</body>
+</html>

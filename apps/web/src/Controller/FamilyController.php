@@ -6,6 +6,8 @@ namespace App\Controller;
 
 use App\Achievement\BadgeRepository;
 use App\Persistence\AccountRepository;
+use App\Persistence\FamilyRepository;
+use App\Persistence\InvitationRepository;
 use App\Persistence\AttemptRepository;
 use App\Persistence\LearnerRepository;
 use App\Security\GuardianUser;
@@ -20,7 +22,11 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final class FamilyController extends AbstractController
 {
     #[Route('/famille', name: 'app_family', methods: ['GET'])]
-    public function index(LearnerRepository $learners): Response
+    public function index(
+        LearnerRepository $learners,
+        FamilyRepository $families,
+        InvitationRepository $invitations,
+    ): Response
     {
         $user = $this->guardian();
 
@@ -28,6 +34,9 @@ final class FamilyController extends AbstractController
             'login' => $user->getUserIdentifier(),
             'children' => $learners->forGuardian($user->getId()),
             'grades' => AccountRepository::gradeLevels(),
+            'familiesReady' => $families->isReady(),
+            'guardians' => $families->guardians($user->getId()),
+            'invitations' => $invitations->forInviter($user->getId()),
         ]);
         $response->headers->set('Cache-Control', 'private, no-store');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');

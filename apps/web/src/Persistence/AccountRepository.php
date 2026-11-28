@@ -21,7 +21,10 @@ final class AccountRepository
         'CP', 'CE1', 'CE2', 'CM1', 'CM2', '6e', '5e', '4e', '3e', '2de', '1re', 'Tle',
     ];
 
-    public function __construct(private readonly DatabaseConnection $database)
+    public function __construct(
+        private readonly DatabaseConnection $database,
+        private readonly FamilyRepository $families,
+    )
     {
     }
 
@@ -205,11 +208,25 @@ final class AccountRepository
             throw new InvalidArgumentException('Compte responsable inexistant ou inactif.');
         }
 
-        // Limite conservatrice ; le verrou du compte parent evite les creations simultanees.
-        $count = $db->prepare(
-            'SELECT COUNT(*) FROM lp_guardian_learner WHERE guardian_account_id = :id'
-        );
-        $count->execute(['id' => $guardianAccountId]);
+        // Les anciens comptes continuent de fonctionner avant la migration 002.
+        $familyId = $this->families->forGuardian($guardianAccountId);
+        if ($this->families->isReady()) {
+            if ($familyId === null) {
+                throw new InvalidArgumentException('Le responsable n’appartient à aucune famille.');
+            }
+            // Verrou commun a tous les responsables de la famille.
+            $lockFamily = $db->prepare('SELECT id FROM lp_family WHERE id = :id FOR UPDATE');
+            $lockFamily->execute(['id' => $familyId]);
+            $count = $db->prepare(
+                'SELECT COUNT(*) FROM lp_family_learner WHERE family_id = :family_id'
+            );
+            $count->execute(['family_id' => $familyId]);
+        } else {
+            $count = $db->prepare(
+                'SELECT COUNT(*) FROM lp_guardian_learner WHERE guardian_account_id = :guardian_id'
+            );
+            $count->execute(['guardian_id' => $guardianAccountId]);
+        }
         if ((int) $count->fetchColumn() >= 20) {
             throw new InvalidArgumentException('Le nombre maximal de profils pour cette famille est atteint.');
         }
@@ -226,6 +243,13 @@ final class AccountRepository
              VALUES (:guardian, :learner)'
         );
         $link->execute(['guardian' => $guardianAccountId, 'learner' => $learnerId]);
+
+        if ($familyId !== null) {
+            $familyLink = $db->prepare(
+                'INSERT INTO lp_family_learner (family_id, learner_id) VALUES (:family, :learner)'
+            );
+            $familyLink->execute(['family' => $familyId, 'learner' => $learnerId]);
+        }
 
         return $learnerId;
     }

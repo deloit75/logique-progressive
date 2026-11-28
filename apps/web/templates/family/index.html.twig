@@ -35,6 +35,13 @@
     .child-link { display: flex; justify-content: space-between; gap: 12px;
       align-items: center; flex-wrap: wrap; text-decoration: none; }
     .child-link strong { text-decoration: underline; }
+    .invitation-link { width: 100%; padding: 11px; font: inherit; border: 1px solid #aebbd2;
+      border-radius: 10px; background: #f5f7fc; }
+    .invitation-list { padding-left: 20px; list-style: disc; }
+    .invitation-list li { padding: 10px 0; }
+    .small { font-size: .9rem; }
+    .muted-box { padding: 12px; background: #eff3fb; border-radius: 10px; margin: 12px 0; }
+
     @media (max-width: 620px) { .form-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -99,6 +106,78 @@
       <p><button type="submit">Créer le profil</button></p>
     </form>
   </section>
+
+  {% if familiesReady %}
+    <section class="card">
+      <h2>Responsables de la famille</h2>
+      {% if guardians is empty %}
+        <p class="muted">Aucun responsable actif n'est rattaché à cet espace pour le moment.</p>
+      {% else %}
+        <ul>
+          {% for guardian in guardians %}
+            <li><strong>{{ guardian.login }}</strong> · membre depuis le {{ guardian.joined_at|date('d/m/Y') }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2>Inviter un autre responsable</h2>
+      <p class="muted">Un parent déjà inscrit peut parrainer un nouvel utilisateur. Il peut rejoindre
+        la même famille avec accès aux mêmes profils élèves, ou créer une famille indépendante.</p>
+      {% for link in app.flashes('invitation_link') %}
+        <div class="muted-box">
+          <label for="invitation-link">Lien d'invitation (à copier, affiché une seule fois)</label>
+          <input class="invitation-link" id="invitation-link" type="text" readonly
+            value="{{ link }}" onclick="this.select()" aria-describedby="invitation-advice">
+          <p id="invitation-advice" class="muted small">Transmettez-le uniquement au responsable concerné,
+            par un canal privé. Aucun email automatique n'est encore envoyé.</p>
+        </div>
+      {% endfor %}
+      <form method="post" action="{{ path('app_family_invite_create') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('create_family_invitation') }}">
+        <label for="invitee-email">Adresse email du futur responsable</label>
+        <input id="invitee-email" name="invitee_email" type="email" maxlength="190"
+          autocomplete="off" required placeholder="adresse@example.fr">
+        <label for="join-mode">Organisation de la famille</label>
+        <select id="join-mode" name="join_mode" required>
+          <option value="shared">Même famille : partager les profils élèves après mon approbation</option>
+          <option value="separate">Famille différente : créer un nouvel espace indépendant</option>
+        </select>
+        <p class="muted small">Invitation valable 7 jours et à usage unique.
+          L'adresse email du destinataire sera fixée dans son compte.
+          L'accès aux élèves d'une famille partagée demande une approbation distincte.</p>
+        <button type="submit">Créer une invitation</button>
+      </form>
+
+      {% if invitations is not empty %}
+        <h3>Invitations déjà créées</h3>
+        <ul class="invitation-list">
+          {% for invitation in invitations %}
+            <li>
+              <strong>{{ invitation.invitee_email }}</strong>
+              · {{ invitation.join_mode == 'shared' ? 'Famille commune' : 'Famille indépendante' }}
+              · {% if invitation.status == 'pending' and invitation.expires_at|date('U') < 'now'|date('U') %}
+                  Expirée
+                {% elseif invitation.status == 'pending' %}En attente d'inscription
+                {% elseif invitation.status == 'registered' %}Inscription à approuver
+                {% elseif invitation.status == 'approved' %}Inscription terminée
+                {% else %}Annulée{% endif %}
+              {% if invitation.status == 'registered' and invitation.join_mode == 'shared' %}
+                <p class="muted small">Compte créé : {{ invitation.candidate_login }}.
+                  Vérifiez l'identité de cette personne avant de lui ouvrir l'accès aux enfants.</p>
+                <form method="post" action="{{ path('app_family_invite_approve', {'invitationId': invitation.id}) }}">
+                  <input type="hidden" name="_csrf_token"
+                    value="{{ csrf_token('approve_invitation_' ~ invitation.id) }}">
+                  <button type="submit">Approuver ce responsable</button>
+                </form>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </section>
+  {% endif %}
 
   <section class="card">
     <h2>Et ensuite ?</h2>

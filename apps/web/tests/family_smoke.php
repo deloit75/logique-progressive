@@ -28,7 +28,7 @@ foreach (compact('controller', 'account', 'learner', 'index', 'profile') as $nam
 foreach ([
     "#[IsGranted('ROLE_PARENT')]",
     "isCsrfTokenValid('create_learner'",
-    "'edit_learner_'.$learnerId",
+    "'edit_learner_'.\$learnerId",
     'findForGuardian($user->getId(), $learnerId)',
     'updateForGuardian($user->getId(), $learnerId',
     "'Cache-Control', 'private, no-store'",
