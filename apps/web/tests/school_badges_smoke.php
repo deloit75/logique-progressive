@@ -105,6 +105,32 @@ if ($logic['highest'] !== 3 || !$logic['suggestNextLevel']
     throw new RuntimeException('La maîtrise du CM2 doit suggérer les défis de 6e.');
 }
 
+// Les médailles acquises avec le seul modèle historique d'une spécialité
+// ne sont pas supprimées par l'arrivée de trois nouveaux défis par classe.
+$historicCM2 = $program->evaluate([
+    ['template_slug' => 'suite-numerique', 'grade_level' => 'CM2',
+        'practice_day' => '2026-10-01', 'difficulty_tier' => 1, 'successful' => 5],
+    ['template_slug' => 'suite-numerique', 'grade_level' => 'CM2',
+        'practice_day' => '2026-10-02', 'difficulty_tier' => 2, 'successful' => 5],
+    ['template_slug' => 'suite-numerique', 'grade_level' => 'CM2',
+        'practice_day' => '2026-10-03', 'difficulty_tier' => 3, 'successful' => 5],
+], 'CM2');
+if ($find($historicCM2, 'raisonnement')['highest'] !== 3) {
+    throw new RuntimeException('Le badge Expert CM2 existant doit rester acquis.');
+}
+
+$historic6e = $program->evaluate([
+    ['template_slug' => 'robot-grille', 'grade_level' => '6e',
+        'practice_day' => '2026-10-01', 'difficulty_tier' => 1, 'successful' => 5],
+    ['template_slug' => 'robot-grille', 'grade_level' => '6e',
+        'practice_day' => '2026-10-02', 'difficulty_tier' => 2, 'successful' => 5],
+    ['template_slug' => 'robot-grille', 'grade_level' => '6e',
+        'practice_day' => '2026-10-03', 'difficulty_tier' => 3, 'successful' => 5],
+], '6e');
+if ($find($historic6e, 'espace')['highest'] !== 3) {
+    throw new RuntimeException('Le badge Expert de repérage 6e existant doit rester acquis.');
+}
+
 $crossGrade = $program->evaluate([
     ['template_slug' => 'suite-numerique', 'grade_level' => 'CM2',
         'practice_day' => '2026-10-01', 'difficulty_tier' => 3, 'successful' => 99],

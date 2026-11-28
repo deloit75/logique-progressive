@@ -37,6 +37,7 @@ Références de cadrage pédagogique :
 - Quatre étapes explicites par exercice : des questions intermédiaires puis une conclusion, avec une explication pour chacune. Le schéma de 5 étoiles et les paliers 1/2/3 restent inchangés.
 - Durée cible par défi de **5 à 10 minutes** pour le niveau visé. Il faudra valider cette estimation par des essais réels avec des élèves, surtout au lycée.
 - Les badges scolaires restent associés au **niveau du défi signé**, et non à la classe du profil lors de la consultation.
+- Les exigences de diversité **déjà appliquées avant l'extension** restent stables pour les anciens badges CM2/6e et les badges généraux. L'ajout de défis n'entraîne donc pas la perte d'une médaille précédemment gagnée. Les nouveaux niveaux exigent la diversité prévue par le barème.
 
 ## Parcours
 

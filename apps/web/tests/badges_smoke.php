@@ -67,9 +67,9 @@ $onlyOneModel = $program->evaluate([
     ['template_slug' => 'bibliotheque', 'practice_day' => '2026-10-02', 'successful' => 5],
     ['template_slug' => 'bibliotheque', 'practice_day' => '2026-10-03', 'successful' => 5],
 ]);
-if ($get($onlyOneModel, 'donnees')['highest'] !== 2
-    || $get($onlyOneModel, 'donnees')['badges'][2]['requiredModels'] !== 2) {
-    throw new RuntimeException('Un seul modèle ne suffit plus au rang Expert si plusieurs défis existent.');
+if ($get($onlyOneModel, 'donnees')['highest'] !== 3
+    || $get($onlyOneModel, 'donnees')['badges'][2]['requiredModels'] !== 1) {
+    throw new RuntimeException('L’Expert historique de données ne doit pas être retiré après l’élargissement du catalogue.');
 }
 
 $diverseData = $program->evaluate([

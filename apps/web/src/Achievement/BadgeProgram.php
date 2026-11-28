@@ -22,6 +22,12 @@ final class BadgeProgram
         'espace' => ['title' => 'Géométrie et repérage', 'icon' => '📐'],
     ];
 
+    // Les badges obtenus avant l'élargissement de la bibliothèque ne
+    // doivent pas être perdus à cause du nombre de nouveaux modèles.
+    private const LEGACY_MODEL_COUNTS = [
+        'raisonnement' => 2, 'calcul' => 3, 'donnees' => 1, 'espace' => 2,
+    ];
+
     private const LEVELS = [
         ['id' => 'decouverte', 'title' => 'Éclaireur', 'successes' => 3, 'days' => 1, 'models' => 1],
         ['id' => 'confirme', 'title' => 'Confirmé', 'successes' => 8, 'days' => 2, 'models' => 1],
@@ -83,7 +89,10 @@ final class BadgeProgram
             $highest = 0;
 
             foreach (self::LEVELS as $index => $level) {
-                $requiredModels = min($level['models'], max(1, $modelCounts[$group]));
+                $requiredModels = min(
+                    $level['models'],
+                    max(1, min($modelCounts[$group], self::LEGACY_MODEL_COUNTS[$group])),
+                );
                 $earned = $count >= $level['successes']
                     && $days >= $level['days']
                     && $models >= $requiredModels;

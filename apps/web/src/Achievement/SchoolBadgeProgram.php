@@ -23,6 +23,14 @@ final class SchoolBadgeProgram
         'CP', 'CE1', 'CE2', 'CM1', 'CM2', '6e', '5e', '4e', '3e', '2de', '1re', 'Tle',
     ];
 
+    // Nombre de modèles réellement présents avant l'extension CP–Tle.
+    // Les médailles antérieures ne sont jamais retirées par le seul ajout
+    // de nouveaux types de défis.
+    private const LEGACY_MODEL_COUNTS = [
+        'CM2' => ['raisonnement' => 1, 'calcul' => 2, 'donnees' => 1, 'espace' => 2],
+        '6e' => ['raisonnement' => 1, 'calcul' => 3, 'donnees' => 1, 'espace' => 1],
+    ];
+
     private const SPECIALTIES = [
         'raisonnement' => ['title' => 'Logique et déduction', 'icon' => '🧩'],
         'calcul' => ['title' => 'Calcul et problèmes', 'icon' => '🔢'],
@@ -141,7 +149,8 @@ final class SchoolBadgeProgram
             $highest = 0;
 
             foreach (self::RANKS as $i => $rank) {
-                $requiredModels = min($rank['models'], $modelCount);
+                $legacyCount = self::LEGACY_MODEL_COUNTS[$grade][$group] ?? $modelCount;
+                $requiredModels = min($rank['models'], $modelCount, $legacyCount);
                 $advanced = $rank['tier'] === 3 ? $data['tier3'] : $data['tier2'];
                 $earned = $modelCount > 0
                     && $data['successes'] >= $rank['successes']
