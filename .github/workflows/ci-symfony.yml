@@ -118,9 +118,11 @@ jobs:
           code=$(curl --silent --max-time 10 -o /tmp/logique-daily.html -w '%{http_code}' http://127.0.0.1:8098/parcours)
           test "$code" = 200
           grep -q 'Mon parcours du jour' /tmp/logique-daily.html
+          grep -q '/assets/path.css' /tmp/logique-daily.html
           grep -q 'Mode découverte' /tmp/logique-daily.html
           code=$(curl --silent --max-time 10 -o /tmp/logique-history.html -w '%{http_code}' http://127.0.0.1:8098/historique)
           test "$code" = 200
+          grep -q '/assets/path.css' /tmp/logique-history.html
           grep -q 'Mode' /tmp/logique-history.html || grep -q 'profil' /tmp/logique-history.html
           test -s public/assets/path.css
           test -s public/assets/brand.css
