@@ -109,6 +109,45 @@ final class AccountRepository
         return is_array($row) ? $row : null;
     }
 
+    /** @return array<string, mixed>|null */
+    public function findActiveGuardianByIdentifier(string $identifier): ?array
+    {
+        $identifier = strtolower(trim($identifier));
+        if ($identifier === '' || strlen($identifier) > 190) {
+            return null;
+        }
+
+        $statement = $this->database->connect()->prepare(
+            "SELECT id, login, password_hash
+             FROM lp_account
+             WHERE (login = :login OR email = :email)
+               AND role = 'guardian' AND enabled = 1
+             LIMIT 1"
+        );
+        $statement->execute(['login' => $identifier, 'email' => $identifier]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($row) ? $row : null;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function findActiveGuardianById(int $accountId): ?array
+    {
+        if ($accountId < 1) {
+            return null;
+        }
+
+        $statement = $this->database->connect()->prepare(
+            "SELECT id, login, password_hash
+             FROM lp_account
+             WHERE id = :id AND role = 'guardian' AND enabled = 1"
+        );
+        $statement->execute(['id' => $accountId]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($row) ? $row : null;
+    }
+
     /**
      * Le droit de voir les enfants doit être fondé sur la relation SQL,
      * pas sur le seul identifiant du profil fourni dans une requête.

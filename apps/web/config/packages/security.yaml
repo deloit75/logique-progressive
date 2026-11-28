@@ -1,0 +1,33 @@
+security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
+
+    providers:
+        app_guardians:
+            id: App\Security\GuardianUserProvider
+
+    firewalls:
+        dev:
+            pattern: ^/(_(profiler|wdt)|css|images|js)/
+            security: false
+        main:
+            lazy: true
+            provider: app_guardians
+            form_login:
+                login_path: app_login
+                check_path: app_login
+                default_target_path: app_family
+                enable_csrf: true
+                post_only: true
+            logout:
+                path: app_logout
+                target: app_home
+                enable_csrf: true
+            login_throttling:
+                max_attempts: 5
+                interval: '15 minutes'
+
+    access_control:
+        - { path: '^/famille(?:/|$)', roles: ROLE_PARENT }
+        # Aucune interface administrateur ne doit etre exposee sans MFA.
+        - { path: '^/administration(?:/|$)', roles: ROLE_ADMIN }

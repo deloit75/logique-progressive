@@ -88,6 +88,27 @@ final class VerifyAccountsCommand extends Command
                 throw new \RuntimeException('Contrôle de compte ou hachage échoué.');
             }
 
+            $byLogin = $this->accounts->findActiveGuardianByIdentifier($login);
+            $byEmail = $this->accounts->findActiveGuardianByIdentifier($login . '@example.invalid');
+            $byId = $this->accounts->findActiveGuardianById($guardianId);
+            if (!is_array($byLogin) || !is_array($byEmail) || !is_array($byId)
+                || (int) $byLogin['id'] !== $guardianId
+                || (int) $byEmail['id'] !== $guardianId
+                || (int) $byId['id'] !== $guardianId) {
+                throw new \RuntimeException('Recherche du responsable par identifiant, email ou ID invalide.');
+            }
+
+            // Une suspension doit invalider le compte, même s'il est déjà connecté.
+            $deactivate = $db->prepare('UPDATE lp_account SET enabled = 0 WHERE id = :id');
+            $deactivate->execute(['id' => $guardianId]);
+            if ($this->accounts->findActiveGuardianById($guardianId) !== null
+                || $this->accounts->findActiveGuardianByIdentifier($login) !== null) {
+                throw new \RuntimeException('Le compte suspendu reste authentifiable.');
+            }
+
+            $reactivate = $db->prepare('UPDATE lp_account SET enabled = 1 WHERE id = :id');
+            $reactivate->execute(['id' => $guardianId]);
+
             $learnerId = $this->accounts->createLearnerForGuardian(
                 $guardianId, 'Profil de contrôle', '6e',
             );
@@ -110,7 +131,7 @@ final class VerifyAccountsCommand extends Command
             }
 
             $io->success(
-                'Contrôle réussi : Argon2id, responsable, élève, isolation des accès. ' .
+                'Contrôle réussi : Argon2id, connexion par login/email, suspension, parent et isolation. ' .
                 'ROLLBACK confirmé, aucun compte fictif conservé.'
             );
 

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Connexion responsable — Logique Progressive</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #23345b; background: #f5f7fc; }
+    body { margin: 0; }
+    * { box-sizing: border-box; }
+    main { max-width: 470px; margin: 8vh auto; padding: 28px; }
+    .card { background: white; border-radius: 20px; border: 1px solid #e1e6f2; padding: 30px; }
+    h1 { font-size: 1.65rem; margin-top: 0; }
+    label { display: block; font-weight: 650; margin: 18px 0 7px; }
+    input { width: 100%; border: 1px solid #adb9d0; border-radius: 10px; padding: 12px 13px;
+      font: inherit; }
+    input:focus { outline: 3px solid #c9d8fa; }
+    button { width: 100%; margin-top: 24px; padding: 13px; font: inherit; font-weight: 700;
+      color: white; border: 0; border-radius: 11px; background: #293d79; cursor: pointer; }
+    .muted { color: #596988; line-height: 1.6; font-size: .94rem; }
+    .error { background: #fff0ef; border: 1px solid #dfb1aa; padding: 12px; border-radius: 10px; }
+    a { color: #293d79; }
+  </style>
+</head>
+<body>
+<main>
+  <p><a href="{{ path('app_home') }}">← Accueil</a></p>
+  <div class="card">
+    <h1>Connexion responsable</h1>
+    <p class="muted">Accédez à votre espace familial. Les comptes sont créés de façon contrôlée ; l'inscription publique n'est pas encore ouverte.</p>
+    {% if has_error %}
+      <p class="error" role="alert">Connexion impossible. Vérifiez vos identifiants ou réessayez plus tard.</p>
+    {% endif %}
+    <form method="post" action="{{ path('app_login') }}">
+      <label for="username">Identifiant ou adresse électronique</label>
+      <input id="username" name="_username" type="text" maxlength="190"
+        value="{{ last_username }}" autocomplete="username" autocapitalize="off"
+        spellcheck="false" required autofocus>
+
+      <label for="password">Mot de passe</label>
+      <input id="password" name="_password" type="password" autocomplete="current-password"
+        required>
+
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+      <button type="submit">Se connecter</button>
+    </form>
+  </div>
+</main>
+</body>
+</html>

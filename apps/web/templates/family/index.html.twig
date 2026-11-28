@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Mon espace famille — Logique Progressive</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #23345b; background: #f5f7fc; }
+    body { margin: 0; }
+    * { box-sizing: border-box; }
+    main { max-width: 900px; margin: auto; padding: 30px 22px 65px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+    .card { margin-top: 24px; padding: 23px; border: 1px solid #dfe5f0;
+      border-radius: 16px; background: white; }
+    h1 { margin-bottom: 5px; }
+    .muted { color: #5e6e89; line-height: 1.6; }
+    ul { list-style: none; padding: 0; }
+    li { padding: 14px; border-bottom: 1px solid #e6eaf2; }
+    li:last-child { border-bottom: 0; }
+    a { color: #293d79; }
+    button { padding: 10px 16px; background: white; border: 1px solid #b8c5da;
+      border-radius: 10px; cursor: pointer; font: inherit; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="{{ path('app_home') }}">← Logique Progressive</a>
+    <form method="post" action="{{ path('app_logout') }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+      <button type="submit">Se déconnecter</button>
+    </form>
+  </header>
+
+  <h1>Mon espace famille</h1>
+  <p class="muted">Connecté en tant que <strong>{{ login }}</strong>.</p>
+
+  <section class="card">
+    <h2>Profils élèves</h2>
+    {% if children is empty %}
+      <p class="muted">Aucun élève n'est encore rattaché à ce compte. La création des profils sera disponible dans la prochaine étape.</p>
+    {% else %}
+      <ul>
+        {% for child in children %}
+          <li><strong>{{ child.display_name }}</strong> — niveau {{ child.grade_level }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Prochaines fonctionnalités</h2>
+    <p class="muted">Création de profils élèves, progression enregistrée, collection personnelle de badges et objectifs par niveau scolaire.</p>
+    <p><a href="{{ path('exercise_catalog') }}">Voir les exercices</a></p>
+  </section>
+</main>
+</body>
+</html>
