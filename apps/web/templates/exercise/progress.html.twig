@@ -43,7 +43,8 @@
     {% endfor %}
   </section>
   <p class="muted"><strong>Comment ça marche ?</strong> Trois réussites récentes d’au moins 4 étoiles peuvent faire monter d’un palier. Plusieurs difficultés rapprochées peuvent faire baisser d’un palier. Une seule erreur n’entraîne aucune sanction.</p>
-  <p class="muted">🏅 <a href="{{ path('exercise_badges') }}">Découvrir les badges à gagner par spécialité</a>. Ils seront associés aux profils persistants, sans créditer automatiquement de temps d’écran.</p>
+  <p class="muted">🏅 <a href="{{ path('exercise_badges') }}">Découvrir les badges à gagner par spécialité</a>.
+    Les minutes de loisirs sont comptabilisées séparément selon le barème de chaque élève.</p>
   <p class="muted"><strong>Les aides diminuent avec la maîtrise :</strong> palier 1 = quatre questions guidées ; palier 2 = trois questions ; palier 3 = deux questions finales, sans demander les étapes intermédiaires. Le score reste sur 5 étoiles et la correction explique toujours le chemin complet.</p>
   {% if suggestedSlug is not null %}
     <section class="recommend">
@@ -52,8 +53,8 @@
     </section>
   {% endif %}
   <p class="muted">{{ activeLearner is not null
-      ? 'Ces résultats sont conservés dans le profil élève en MariaDB. Aucun crédit automatique de temps d’écran.'
-      : 'Ces résultats anonymes peuvent disparaître avec la session. Aucun crédit de temps d’écran.' }}</p>
+      ? 'Ces résultats sont conservés dans le profil élève. Le crédit de minutes dépend des réglages parentaux.'
+      : 'Les résultats de découverte peuvent disparaître avec la session et ne rapportent aucune minute.' }}</p>
 </main>
 {% include 'components/_site_footer.html.twig' %}
 </body>

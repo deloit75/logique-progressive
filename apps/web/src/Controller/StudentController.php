@@ -9,6 +9,7 @@ use App\Achievement\SchoolBadgeRepository;
 use App\Persistence\AttemptRepository;
 use App\Persistence\LearnerRepository;
 use App\Persistence\LearningInsightsRepository;
+use App\Persistence\ScreenTimeRepository;
 use App\Security\StudentUser;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,6 +26,7 @@ final class StudentController extends AbstractController
         BadgeRepository $badges,
         SchoolBadgeRepository $schoolBadges,
         LearningInsightsRepository $insights,
+        ScreenTimeRepository $screenTime,
     ): Response {
         $user = $this->getUser();
         if (!$user instanceof StudentUser) {
@@ -41,6 +43,7 @@ final class StudentController extends AbstractController
             'learner' => $profile,
             'progress' => $attempts->progressForLearner($id),
             'learningInsights' => $insights->forLearner($id),
+            'screenWallet' => $screenTime->statusForLearner($id),
             'history' => $attempts->recentForLearner($id, 10),
             'badges' => $badges->forLearner($id),
             'schoolCollections' => $schoolBadges->collectionsForLearner(

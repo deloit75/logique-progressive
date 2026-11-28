@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__).'/vendor/autoload.php';
+
+use App\Persistence\ScreenTimeRepository;
+
+function assertScreen(bool $ok, string $reason): void
+{
+    if (!$ok) {
+        throw new RuntimeException('Barème de minutes : '.$reason);
+    }
+}
+
+$defaults = ScreenTimeRepository::defaults();
+assertScreen($defaults['enabled'] === false
+    && $defaults['daily_minutes_cap'] <= 60
+    && $defaults['daily_exercise_cap'] <= 10
+    && $defaults['minutes_3'] <= $defaults['minutes_4']
+    && $defaults['minutes_4'] <= $defaults['minutes_5'],
+    'un barème doit être inactif et plafonné par défaut');
+
+$validated = ScreenTimeRepository::validateSettings($defaults);
+assertScreen($validated === $defaults, 'les réglages par défaut ne sont pas valides');
+
+$invalid = [
+    array_replace($defaults, ['minutes_3' => 6, 'minutes_4' => 4]),
+    array_replace($defaults, ['minutes_5' => 40]),
+    array_replace($defaults, ['bonus_every' => 21]),
+    array_replace($defaults, ['daily_exercise_cap' => 0]),
+    array_replace($defaults, ['daily_minutes_cap' => 999]),
+    array_replace($defaults, ['enabled' => 1]),
+    array_replace($defaults, ['balance_cap' => -5]),
+];
+foreach ($invalid as $i => $rules) {
+    $rejected = false;
+    try {
+        ScreenTimeRepository::validateSettings($rules);
+    } catch (InvalidArgumentException) {
+        $rejected = true;
+    }
+    assertScreen($rejected, 'barème incorrect accepté : '.$i);
+}
+
+$sql = file_get_contents(dirname(__DIR__).'/database/migrations/003_screen_minutes.sql');
+assertScreen(is_string($sql), 'migration 003 absente');
+foreach (['lp_screen_rule','lp_screen_wallet','lp_screen_ledger',
+    'uniq_screen_attempt','uniq_screen_daily_model','chk_screen_wallet_totals',
+    "'003_screen_minutes'"] as $needle) {
+    assertScreen(str_contains($sql, $needle), 'protection de base manquante : '.$needle);
+}
+
+$controller = file_get_contents(dirname(__DIR__).'/src/Controller/ScreenMinutesController.php');
+assertScreen(is_string($controller) && str_contains($controller, "ROLE_PARENT")
+    && str_contains($controller, "allowedLearner(")
+    && str_contains($controller, "isCsrfTokenValid("),
+    'sécurité du contrôleur parent');
+
+$twig = file_get_contents(dirname(__DIR__).'/templates/family/screen_minutes.html.twig');
+assertScreen(is_string($twig)
+    && str_contains($twig, "csrf_token('screen_rules_' ~ learner.id)")
+    && str_contains($twig, "csrf_token('screen_spend_' ~ learner.id)")
+    && str_contains($twig, 'screen.rules.enabled')
+    && str_contains($twig, 'screen.balance')
+    && str_contains($twig, 'screen.entries'),
+    'formulaires, CSRF ou bilan manquants');
+
+$attempts = file_get_contents(dirname(__DIR__).'/src/Persistence/AttemptRepository.php');
+assertScreen(is_string($attempts)
+    && str_contains($attempts, 'creditAttempt(')
+    && str_contains($attempts, 'earned_minutes')
+    && str_contains($attempts, 'lastInsertId()')
+    && str_contains($attempts, '$db->commit();'),
+    'crédit non raccordé à la transaction de correction');
+
+echo "OK : barèmes individuels, plafonds, journal, CSRF, migration additive et crédit atomique.\n";

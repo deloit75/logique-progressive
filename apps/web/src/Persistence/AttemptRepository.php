@@ -32,12 +32,13 @@ final class AttemptRepository
         private readonly ExerciseScorer $scorer,
         private readonly ExerciseScaffolder $scaffolder,
         private readonly ProgressTracker $progress,
+        private readonly ScreenTimeRepository $screenTime,
     ) {
     }
 
     /**
      * @param array<string, mixed> $answers
-     * @return array{recorded: bool, stars: int, tier: int}
+     * @return array{recorded: bool, stars: int, tier: int, earned_minutes: int, credit_reason: string}
      */
     public function record(int $learnerId, string $slug, string $signedToken, array $answers): array
     {
@@ -94,6 +95,8 @@ final class AttemptRepository
                     'recorded' => false,
                     'stars' => (int) $existing['stars'],
                     'tier' => (int) $existing['difficulty_tier'],
+                    'earned_minutes' => 0,
+                    'credit_reason' => '',
                 ];
             }
 
@@ -117,13 +120,28 @@ final class AttemptRepository
                 'assessment' => json_encode($assessment, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             ]);
 
+            $attemptId = (int) $db->lastInsertId();
             $this->updateProgress($db, $learnerId, $group, $stars);
+
+            // Le solde est mis à jour dans la même transaction que le score.
+            // La migration 003 est optionnelle et désactivée par défaut.
+            $credited = $this->screenTime->creditAttempt(
+                $db, $learnerId, $attemptId, $slug, $stars, $parameters,
+            );
+            $earnedMinutes = (int) ($credited['minutes'] ?? 0);
+            $creditReason = (string) ($credited['reason'] ?? '');
 
             if ($ownTransaction) {
                 $db->commit();
             }
 
-            return ['recorded' => true, 'stars' => $stars, 'tier' => $tier];
+            return [
+                'recorded' => true,
+                'stars' => $stars,
+                'tier' => $tier,
+                'earned_minutes' => $earnedMinutes,
+                'credit_reason' => $creditReason,
+            ];
         } catch (Throwable $exception) {
             if ($ownTransaction && $db->inTransaction()) {
                 $db->rollBack();

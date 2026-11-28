@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1E2E5A">
+  <title>Barème des minutes — Logique Progressive</title>
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+  <link rel="stylesheet" href="/assets/path.css?v=20261128">
+</head>
+<body>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-family">
+  <nav><a href="{{ path('app_family_learner', {'learnerId': learner.id}) }}">← Fiche de {{ learner.display_name }}</a></nav>
+  <section class="page-heading">
+    <p class="eyebrow">Minutes de loisirs numériques</p>
+    <h1>⏱️ Barème de {{ learner.display_name }}</h1>
+    <p class="muted">Vous décidez combien rapporte chaque exercice et combien de minutes
+      peuvent être accumulées. Ce solde est un compteur familial :
+      il ne déverrouille pas automatiquement les appareils.</p>
+  </section>
+
+  {% for message in app.flashes('success') %}
+    <p class="notice" role="status">{{ message }}</p>
+  {% endfor %}
+  {% for message in app.flashes('error') %}
+    <p class="error" role="alert">{{ message }}</p>
+  {% endfor %}
+
+  {% if not screen.ready %}
+    <section class="card" role="status">
+      <h2>Activation technique nécessaire</h2>
+      <p>La base de données doit être préparée avec la migration 003.
+        Aucune minute n'est attribuée tant que cette étape n'est pas terminée.</p>
+      <p class="muted">Les exercices, les badges et les comptes restent utilisables.</p>
+    </section>
+  {% else %}
+    <section class="card">
+      <div class="section-title">
+        <h2>La réserve de minutes</h2>
+        <span class="pill">{{ screen.rules.enabled ? 'Barème actif' : 'Attribution en pause' }}</span>
+      </div>
+      <div class="insights-stats">
+        <div><strong>{{ screen.balance }} min</strong><span>Disponibles pour les loisirs</span></div>
+        <div><strong>+{{ screen.earned_today }} min</strong><span>Gagnées aujourd'hui</span></div>
+        <div><strong>{{ screen.credited_today }}</strong><span>Types de défis comptabilisés aujourd'hui</span></div>
+      </div>
+      <p class="muted small">Depuis l'activation : {{ screen.earned_total }} min gagnées,
+        {{ screen.spent_total }} min déclarées utilisées. Le solde ne se réinitialise pas chaque nuit.</p>
+    </section>
+
+    <section class="card">
+      <h2>Régler le barème individuel</h2>
+      <p class="muted">Les minutes sont calculées uniquement après une correction enregistrée pour
+        ce profil. Les étoiles 0, 1 et 2 ne rapportent aucune minute.
+        Chaque type d'exercice ne peut rapporter qu'une fois par jour.</p>
+      <form method="post" action="{{ path('app_family_screen_rules', {'learnerId': learner.id}) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('screen_rules_' ~ learner.id) }}">
+        <label class="choice">
+          <input type="checkbox" name="enabled" value="1" {{ screen.rules.enabled ? 'checked' : '' }}>
+          <strong>Activer les gains de minutes pour les prochains exercices</strong>
+        </label>
+        <div class="grid screen-rules-grid">
+          <div>
+            <label for="minutes-3">Exercice à 3 étoiles : minutes gagnées</label>
+            <input id="minutes-3" name="minutes_3" type="number" min="0" max="30" step="1"
+              value="{{ screen.rules.minutes_3 }}" required>
+          </div>
+          <div>
+            <label for="minutes-4">Exercice à 4 étoiles : minutes gagnées</label>
+            <input id="minutes-4" name="minutes_4" type="number" min="0" max="30" step="1"
+              value="{{ screen.rules.minutes_4 }}" required>
+          </div>
+          <div>
+            <label for="minutes-5">Exercice à 5 étoiles : minutes gagnées</label>
+            <input id="minutes-5" name="minutes_5" type="number" min="0" max="30" step="1"
+              value="{{ screen.rules.minutes_5 }}" required>
+          </div>
+          <div>
+            <label for="bonus-every">Bonus tous les N exercices récompensés avec 4 ou 5 étoiles</label>
+            <input id="bonus-every" name="bonus_every" type="number" min="0" max="20" step="1"
+              value="{{ screen.rules.bonus_every }}" required>
+            <p class="muted small">0 = aucun bonus. Le compteur recommence chaque jour.</p>
+          </div>
+          <div>
+            <label for="bonus-minutes">Minutes de bonus</label>
+            <input id="bonus-minutes" name="bonus_minutes" type="number" min="0" max="60" step="1"
+              value="{{ screen.rules.bonus_minutes }}" required>
+          </div>
+          <div>
+            <label for="daily-cap">Maximum de minutes gagnables par jour</label>
+            <input id="daily-cap" name="daily_minutes_cap" type="number" min="0" max="180" step="1"
+              value="{{ screen.rules.daily_minutes_cap }}" required>
+          </div>
+          <div>
+            <label for="exercise-cap">Maximum de types d'exercices rémunérés par jour</label>
+            <input id="exercise-cap" name="daily_exercise_cap" type="number" min="1" max="20" step="1"
+              value="{{ screen.rules.daily_exercise_cap }}" required>
+          </div>
+          <div>
+            <label for="balance-cap">Plafond du solde disponible (minutes)</label>
+            <input id="balance-cap" name="balance_cap" type="number" min="10" max="1440" step="1"
+              value="{{ screen.rules.balance_cap }}" required>
+          </div>
+        </div>
+        <label class="choice">
+          <input type="checkbox" name="allow_lower_grades" value="1"
+            {{ screen.rules.allow_lower_grades ? 'checked' : '' }}>
+          Autoriser aussi les gains sur les exercices des classes précédentes
+        </label>
+        <p class="muted small">Par défaut, seuls les exercices du niveau de l'élève ou des classes
+          supérieures rapportent des minutes. Les révisions restent accessibles et évaluées dans tous les cas.</p>
+        <button type="submit">Enregistrer le barème de {{ learner.display_name }}</button>
+      </form>
+      <p class="muted small">Changer le barème ne recalcule pas les gains précédents.
+        Mettre l'attribution en pause empêche les nouveaux gains, sans faire disparaître le solde.</p>
+    </section>
+
+    <section class="card">
+      <h2>Déclarer des minutes de loisir utilisées</h2>
+      <p class="muted">Lorsque l'enfant utilise des minutes, vous pouvez les retirer de sa réserve.
+        Cette opération est réservée aux responsables du foyer et figure dans le journal.</p>
+      <form method="post" action="{{ path('app_family_screen_spend', {'learnerId': learner.id}) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('screen_spend_' ~ learner.id) }}">
+        <label for="spend-minutes">Minutes utilisées (1 à 240 par opération)</label>
+        <input id="spend-minutes" name="minutes" type="number" min="1" max="240" step="1"
+          maxLength="3" required>
+        <label for="spend-note">Motif ou activité (facultatif)</label>
+        <input id="spend-note" name="note" type="text" maxlength="140"
+          placeholder="Ex. : jeu sur l'ordinateur">
+        <button type="submit">Déduire les minutes du solde</button>
+      </form>
+      <p class="muted small">Le solde ne peut jamais être négatif. Ce suivi ne remplace pas
+        le contrôle parental qui limite effectivement la durée sur un appareil.</p>
+    </section>
+
+    <section class="card">
+      <h2>Historique des mouvements</h2>
+      {% if screen.entries is empty %}
+        <p class="muted">Aucune minute gagnée ou utilisée pour le moment.</p>
+      {% else %}
+        <ol class="history-list">
+          {% for entry in screen.entries %}
+            <li>
+              <span>
+                <strong>{{ entry.kind == 'earn' ? 'Défi réussi' : 'Loisirs utilisés' }}</strong>
+                <span class="muted small">
+                  {{ entry.created_at|date('d/m/Y à H:i') }}
+                  {% if entry.kind == 'earn' %}
+                    · {{ entry.template_slug }} · {{ entry.stars }}/5 étoiles
+                    {% if entry.bonus_minutes > 0 %} · dont {{ entry.bonus_minutes }} min bonus{% endif %}
+                  {% elseif entry.note %}· {{ entry.note }}{% endif %}
+                </span>
+              </span>
+              <strong>{{ entry.amount_minutes > 0 ? '+' : '' }}{{ entry.amount_minutes }} min</strong>
+            </li>
+          {% endfor %}
+        </ol>
+      {% endif %}
+      <p class="muted small">Les 25 derniers mouvements sont affichés. L'historique est
+        personnel et n'est jamais public.</p>
+    </section>
+  {% endif %}
+</main>
+{% include 'components/_site_footer.html.twig' %}
+</body>
+</html>

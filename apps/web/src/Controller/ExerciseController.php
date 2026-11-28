@@ -154,6 +154,7 @@ final class ExerciseController extends AbstractController
         $error = null;
         $results = null;
         $progressMessage = null;
+        $minutesMessage = null;
         $token = '';
         $params = null;
 
@@ -211,6 +212,13 @@ final class ExerciseController extends AbstractController
                     $record = $attempts->record($learnerId, $slug, $token, $answers);
                     $state = $attempts->stateForLearner($learnerId);
                     if ($record['recorded']) {
+                        if ((int) ($record['earned_minutes'] ?? 0) > 0) {
+                            $gain = (int) $record['earned_minutes'];
+                            $minutesMessage = '🕹️ +'.$gain.' '.($gain === 1 ? 'minute gagnée' : 'minutes gagnées')
+                                .' pour les loisirs !';
+                        } elseif (($record['credit_reason'] ?? '') !== '') {
+                            $minutesMessage = 'Réserve de minutes : '.$record['credit_reason'].'.';
+                        }
                         $progressMessage = $previousTier !== $progress->tier($state, $slug)
                             ? 'Résultat sauvegardé pour '.$learner['display_name']
                                 .' : ton palier évolue !'
@@ -264,6 +272,7 @@ final class ExerciseController extends AbstractController
             'error' => $error,
             'tier' => (int) ($params['tier'] ?? 1),
             'progressMessage' => $progressMessage,
+            'minutesMessage' => $minutesMessage,
             'nextSlug' => $nextSlug,
             'next' => $nextSlug === null ? null : $all[$nextSlug],
             'activeLearner' => $learner,

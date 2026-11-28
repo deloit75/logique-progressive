@@ -13,6 +13,7 @@ use App\Persistence\AttemptRepository;
 use App\Persistence\LearnerRepository;
 use App\Persistence\LearningInsightsRepository;
 use App\Persistence\StudentAccountRepository;
+use App\Persistence\ScreenTimeRepository;
 use App\Security\GuardianUser;
 use App\Security\ActiveLearnerContext;
 use InvalidArgumentException;
@@ -94,6 +95,7 @@ final class FamilyController extends AbstractController
         SchoolBadgeRepository $schoolBadges,
         StudentAccountRepository $studentAccounts,
         LearningInsightsRepository $insights,
+        ScreenTimeRepository $screenTime,
     ): Response {
         $user = $this->guardian();
         $learner = $learners->findForGuardian($user->getId(), $learnerId);
@@ -106,6 +108,7 @@ final class FamilyController extends AbstractController
             'learner' => $learner,
             'grades' => AccountRepository::gradeLevels(),
             'studentAccount' => $studentAccounts->status($user->getId(), $learnerId),
+            'screenWallet' => $screenTime->statusForLearner($learnerId),
             'learningInsights' => $insights->forLearner($learnerId),
             'history' => $attempts->recentForLearner($learnerId, 20),
             'progress' => $attempts->progressForLearner($learnerId),

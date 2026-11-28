@@ -40,6 +40,7 @@ jobs:
           php tests/exercises_smoke.php
           php tests/grade_catalog_smoke.php
           php tests/daily_path_smoke.php
+          php tests/screen_minutes_smoke.php
           php tests/progression_smoke.php
           php tests/badges_smoke.php
           php tests/school_badges_smoke.php
@@ -74,6 +75,9 @@ jobs:
           php bin/console debug:router exercise_history
           php bin/console debug:router app_student_credentials
           php bin/console debug:router app_student_account_status
+          php bin/console debug:router app_family_screen_minutes
+          php bin/console debug:router app_family_screen_rules
+          php bin/console debug:router app_family_screen_spend
           php bin/console debug:router app_family_invite_create
           php bin/console debug:router app_family_invite_approve
           php bin/console debug:router app_invitation_registration
@@ -151,6 +155,11 @@ jobs:
             echo "La sélection d'un élève doit être inaccessible aux visiteurs anonymes, code: $code"
             exit 1
           fi
+          code=$(curl --silent --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8098/famille/eleves/123/minutes)
+          if [ "$code" != 302 ]; then
+            echo "Le barème parental ne doit pas être visible aux visiteurs anonymes, code: $code"
+            exit 1
+          fi
           code=$(curl --silent --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8098/eleve)
           if [ "$code" != 302 ]; then
             echo "La route élève doit être inaccessible aux visiteurs anonymes, code: $code"
@@ -225,6 +234,15 @@ jobs:
         run: |
           php bin/console app:accounts:verify --transaction-test --no-ansi
           php bin/console app:db:verify-storage --transaction-test --no-ansi
+      - name: Préflight de la migration 003 (lecture seule)
+        working-directory: apps/web
+        run: php bin/console app:db:preflight-screen-minutes --no-ansi
+      - name: Migration 003 et banque de minutes sur MariaDB jetable
+        working-directory: apps/web
+        run: php tests/screen_minutes_integration.php
+      - name: Validation finale du schéma des minutes
+        working-directory: apps/web
+        run: php bin/console app:db:preflight-screen-minutes --no-ansi
       - name: Prepararer un compte fictif pour les tests HTTP
         working-directory: apps/web
         run: php tests/student_http_fixture.php
@@ -254,6 +272,8 @@ jobs:
           grep -q 'Mon espace' /tmp/eleve-dashboard.html || grep -q 'Bonjour ' /tmp/eleve-dashboard.html
 
           code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /dev/null -w '%{http_code}' http://127.0.0.1:8099/famille)
+          test "$code" = 403
+          code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /dev/null -w '%{http_code}' http://127.0.0.1:8099/famille/eleves/123/minutes)
           test "$code" = 403
 
           code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /tmp/eleve-exercices.html -w '%{http_code}' http://127.0.0.1:8099/exercices)

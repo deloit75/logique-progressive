@@ -80,6 +80,9 @@
     <h2>🏆 Mon résultat</h2>
     <p class="stars" aria-label="{{ results.stars }} étoiles sur 5">{% for i in 1..5 %}{{ i <= results.stars ? '★' : '☆' }}{% endfor %}</p>
     <p><strong>{{ results.stars }}/5 étoiles</strong> — tu peux progresser à ton rythme.</p>
+    {% if minutesMessage %}
+      <p class="notice" role="status">{{ minutesMessage }}</p>
+    {% endif %}
     {% if progressMessage %}
       <div class="progress" role="status">{{ progressMessage }}
         <a href="{{ path('exercise_progress') }}">Voir mon parcours</a>.
@@ -118,8 +121,8 @@
   {% endif %}
 
   <p class="muted">{{ activeLearner is not null
-      ? 'Les tentatives et badges sont conservés pour le profil élève. Aucun crédit de temps d’écran.'
-      : 'Mode découverte : résultats conservés uniquement dans ce navigateur, sans crédit de temps d’écran.' }}</p>
+      ? 'Les tentatives et badges sont conservés. Les minutes de loisir dépendent du barème décidé par les parents et ne déverrouillent pas automatiquement les appareils.'
+      : 'Mode découverte : résultats provisoires, sans attribution de minutes de loisirs.' }}</p>
 </main>
 {% include 'components/_site_footer.html.twig' %}
 </body>

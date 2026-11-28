@@ -17,6 +17,7 @@ use App\Exercise\ProgressTracker;
 use App\Infrastructure\Database\DatabaseConnection;
 use App\Persistence\AccountRepository;
 use App\Persistence\AttemptRepository;
+use App\Persistence\ScreenTimeRepository;
 use App\Persistence\FamilyRepository;
 use App\Persistence\LearnerRepository;
 use App\Security\ActiveLearnerContext;
@@ -93,7 +94,8 @@ $tracker = new ProgressTracker();
 $tokenService = new ExerciseToken('ci-students-test-secret');
 $scorer = new ExerciseScorer();
 $scaffolder = new ExerciseScaffolder();
-$attempts = new AttemptRepository($database, $library, $tokenService, $scorer, $scaffolder, $tracker);
+$attempts = new AttemptRepository($database, $library, $tokenService, $scorer, $scaffolder, $tracker,
+    new ScreenTimeRepository($database, $learners));
 $specialties = new BadgeRepository($database, new BadgeProgram($library, $tracker));
 $schoolBadges = new SchoolBadgeRepository($database, new SchoolBadgeProgram($library, $tracker));
 

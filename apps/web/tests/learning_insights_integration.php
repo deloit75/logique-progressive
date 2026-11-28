@@ -15,6 +15,7 @@ use App\Exercise\ProgressTracker;
 use App\Infrastructure\Database\DatabaseConnection;
 use App\Persistence\AccountRepository;
 use App\Persistence\AttemptRepository;
+use App\Persistence\ScreenTimeRepository;
 use App\Persistence\FamilyRepository;
 use App\Persistence\LearnerRepository;
 use App\Persistence\LearningInsightsRepository;
@@ -70,7 +71,8 @@ $tracker = new ProgressTracker();
 $tokens = new ExerciseToken('ci-only-daily-secret');
 $scaffolder = new ExerciseScaffolder();
 $scorer = new ExerciseScorer();
-$attempts = new AttemptRepository($database, $library, $tokens, $scorer, $scaffolder, $tracker);
+$attempts = new AttemptRepository($database, $library, $tokens, $scorer, $scaffolder, $tracker,
+    new ScreenTimeRepository($database, $learners));
 $insights = new LearningInsightsRepository($database, $library, $tracker);
 $planner = new DailyPathPlanner($library, $tracker);
 $resolver = new ExerciseGradeResolver($library);

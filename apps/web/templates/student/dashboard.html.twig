@@ -26,6 +26,22 @@
     <a class="button button--secondary" href="{{ path('exercise_progress') }}">Voir ma progression</a>
   </div>
 
+  {% if screenWallet.ready and screenWallet.rules.enabled %}
+    <section class="card">
+      <div class="section-title">
+        <h2>🕹️ Ma réserve de loisirs</h2>
+        <span class="pill">Barème de ma famille</span>
+      </div>
+      <div class="insights-stats">
+        <div><strong>{{ screenWallet.balance }} min</strong><span>Pour les loisirs</span></div>
+        <div><strong>+{{ screenWallet.earned_today }} min</strong><span>Gagnées aujourd'hui</span></div>
+      </div>
+      <p class="muted">Les exercices réussis peuvent rapporter des minutes selon
+        les règles choisies par tes parents. Ils valident les minutes utilisées
+        et décident quand tu peux jouer.</p>
+    </section>
+  {% endif %}
+
   <section class="card">
     <div class="section-title">
       <h2>Mes aventures récentes</h2>

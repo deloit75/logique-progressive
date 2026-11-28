@@ -17,6 +17,26 @@
   <p class="eyebrow">Suivi de l'apprentissage</p>
   <h1>Profil de {{ learner.display_name }}</h1>
   <p class="muted">Niveau scolaire : <strong>{{ learner.grade_level }}</strong></p>
+  <section class="card">
+    <div class="section-title">
+      <h2>⏱️ Minutes de loisirs gagnées</h2>
+      <a href="{{ path('app_family_screen_minutes', {'learnerId': learner.id}) }}">
+        Régler le barème individuel →
+      </a>
+    </div>
+    {% if screenWallet.ready %}
+      <div class="insights-stats">
+        <div><strong>{{ screenWallet.balance }} min</strong><span>Disponibles</span></div>
+        <div><strong>+{{ screenWallet.earned_today }} min</strong><span>Gagnées aujourd'hui</span></div>
+      </div>
+      <p class="muted">Barème {{ screenWallet.rules.enabled ? 'actif' : 'désactivé' }} :
+        vous pouvez le personnaliser pour {{ learner.display_name }} et enregistrer
+        les minutes utilisées.</p>
+    {% else %}
+      <p class="muted">La banque de minutes sera disponible après activation technique.
+        Les exercices et les badges restent inchangés.</p>
+    {% endif %}
+  </section>
 
   {% for message in app.flashes('success') %}
     <p class="notice" role="status">{{ message }}</p>
