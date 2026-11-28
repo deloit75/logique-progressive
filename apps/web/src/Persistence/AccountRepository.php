@@ -25,6 +25,12 @@ final class AccountRepository
     {
     }
 
+    /** @return list<string> */
+    public static function gradeLevels(): array
+    {
+        return self::GRADES;
+    }
+
     /**
      * @throws InvalidArgumentException pour une saisie invalide
      */
@@ -197,6 +203,15 @@ final class AccountRepository
 
         if ($check->fetchColumn() === false) {
             throw new InvalidArgumentException('Compte responsable inexistant ou inactif.');
+        }
+
+        // Limite conservatrice ; le verrou du compte parent evite les creations simultanees.
+        $count = $db->prepare(
+            'SELECT COUNT(*) FROM lp_guardian_learner WHERE guardian_account_id = :id'
+        );
+        $count->execute(['id' => $guardianAccountId]);
+        if ((int) $count->fetchColumn() >= 20) {
+            throw new InvalidArgumentException('Le nombre maximal de profils pour cette famille est atteint.');
         }
 
         $stmt = $db->prepare(

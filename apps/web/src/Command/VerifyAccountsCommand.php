@@ -122,6 +122,31 @@ final class VerifyAccountsCommand extends Command
                 throw new \RuntimeException('Isolation entre responsables échouée.');
             }
 
+            // Les fiches privees ne peuvent être lues par aucun autre responsable.
+            $ownProfile = $this->learners->findForGuardian($guardianId, $learnerId);
+            if (!is_array($ownProfile) || $ownProfile['display_name'] !== 'Profil de contrôle'
+                || $this->learners->findForGuardian($otherGuardianId, $learnerId) !== null) {
+                throw new \RuntimeException('Lecture privée des profils non isolée.');
+            }
+
+            // La modification doit être interdite à une autre famille, y compris via un ID connu.
+            if ($this->learners->updateForGuardian(
+                $otherGuardianId, $learnerId, 'Profil usurpé', 'CM2',
+            )) {
+                throw new \RuntimeException('Modification illégitime de profil acceptée.');
+            }
+            if (!$this->learners->updateForGuardian(
+                $guardianId, $learnerId, 'Profil renommé', 'CM2',
+            )) {
+                throw new \RuntimeException('Modification légitime de profil refusée.');
+            }
+            $renamed = $this->learners->findForGuardian($guardianId, $learnerId);
+            if (!is_array($renamed)
+                || $renamed['display_name'] !== 'Profil renommé'
+                || $renamed['grade_level'] !== 'CM2') {
+                throw new \RuntimeException('Mise à jour du profil incorrecte.');
+            }
+
             $db->rollBack();
             $started = false;
             $check = $db->prepare('SELECT COUNT(*) FROM lp_account WHERE id = :id');
@@ -131,7 +156,7 @@ final class VerifyAccountsCommand extends Command
             }
 
             $io->success(
-                'Contrôle réussi : Argon2id, connexion par login/email, suspension, parent et isolation. ' .
+                'Contrôle réussi : Argon2id, connexion, suspension, ajout/modification élève et isolation. ' .
                 'ROLLBACK confirmé, aucun compte fictif conservé.'
             );
 

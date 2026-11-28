@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Achievement\BadgeRepository;
+use App\Persistence\AccountRepository;
+use App\Persistence\AttemptRepository;
 use App\Persistence\LearnerRepository;
 use App\Security\GuardianUser;
+use InvalidArgumentException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -17,15 +22,132 @@ final class FamilyController extends AbstractController
     #[Route('/famille', name: 'app_family', methods: ['GET'])]
     public function index(LearnerRepository $learners): Response
     {
-        $user = $this->getUser();
+        $user = $this->guardian();
 
+        $response = $this->render('family/index.html.twig', [
+            'login' => $user->getUserIdentifier(),
+            'children' => $learners->forGuardian($user->getId()),
+            'grades' => AccountRepository::gradeLevels(),
+        ]);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+
+        return $response;
+    }
+
+    #[Route('/famille/eleves/ajouter', name: 'app_family_learner_create', methods: ['POST'])]
+    public function create(Request $request, AccountRepository $accounts): Response
+    {
+        $user = $this->guardian();
+
+        if (!$this->isCsrfTokenValid('create_learner', (string) $request->request->get('_csrf_token', ''))) {
+            throw $this->createAccessDeniedException('Formulaire expiré ou non autorisé.');
+        }
+
+        $name = $request->request->get('display_name', '');
+        $grade = $request->request->get('grade_level', '');
+        if (!is_string($name) || !is_string($grade)) {
+            $this->addFlash('error', 'Les champs du profil sont invalides.');
+
+            return $this->redirectToRoute('app_family');
+        }
+
+        try {
+            $id = $accounts->createLearnerForGuardian($user->getId(), $name, $grade);
+            $this->addFlash('success', 'Profil élève créé.');
+
+            return $this->redirectToRoute('app_family_learner', ['learnerId' => $id]);
+        } catch (InvalidArgumentException $exception) {
+            $this->addFlash('error', $exception->getMessage());
+
+            return $this->redirectToRoute('app_family');
+        }
+    }
+
+    #[Route(
+        '/famille/eleves/{learnerId}',
+        name: 'app_family_learner',
+        requirements: ['learnerId' => '[1-9][0-9]*'],
+        methods: ['GET']
+    )]
+    public function learner(
+        int $learnerId,
+        LearnerRepository $learners,
+        AttemptRepository $attempts,
+        BadgeRepository $badges,
+    ): Response {
+        $user = $this->guardian();
+        $learner = $learners->findForGuardian($user->getId(), $learnerId);
+        if ($learner === null) {
+            // Le meme code HTTP est rendu pour un profil absent et un profil d'une autre famille.
+            throw $this->createNotFoundException('Profil introuvable.');
+        }
+
+        $response = $this->render('family/learner.html.twig', [
+            'learner' => $learner,
+            'grades' => AccountRepository::gradeLevels(),
+            'history' => $attempts->recentForLearner($learnerId, 20),
+            'progress' => $attempts->progressForLearner($learnerId),
+            'badges' => $badges->forLearner($learnerId),
+        ]);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+
+        return $response;
+    }
+
+    #[Route(
+        '/famille/eleves/{learnerId}/modifier',
+        name: 'app_family_learner_update',
+        requirements: ['learnerId' => '[1-9][0-9]*'],
+        methods: ['POST']
+    )]
+    public function update(
+        int $learnerId,
+        Request $request,
+        LearnerRepository $learners,
+    ): Response {
+        $user = $this->guardian();
+
+        if (!$this->isCsrfTokenValid(
+            'edit_learner_'.$learnerId,
+            (string) $request->request->get('_csrf_token', ''),
+        )) {
+            throw $this->createAccessDeniedException('Formulaire expiré ou non autorisé.');
+        }
+
+        // L'autorisation est reverifiee apres le controle CSRF.
+        if ($learners->findForGuardian($user->getId(), $learnerId) === null) {
+            throw $this->createNotFoundException('Profil introuvable.');
+        }
+
+        $name = $request->request->get('display_name', '');
+        $grade = $request->request->get('grade_level', '');
+        if (!is_string($name) || !is_string($grade)) {
+            $this->addFlash('error', 'Les champs du profil sont invalides.');
+
+            return $this->redirectToRoute('app_family_learner', ['learnerId' => $learnerId]);
+        }
+
+        try {
+            if (!$learners->updateForGuardian($user->getId(), $learnerId, $name, $grade)) {
+                throw $this->createNotFoundException('Profil introuvable.');
+            }
+            $this->addFlash('success', 'Profil élève mis à jour.');
+        } catch (InvalidArgumentException $exception) {
+            $this->addFlash('error', $exception->getMessage());
+        }
+
+        return $this->redirectToRoute('app_family_learner', ['learnerId' => $learnerId]);
+    }
+
+    private function guardian(): GuardianUser
+    {
+        $user = $this->getUser();
         if (!$user instanceof GuardianUser) {
             throw $this->createAccessDeniedException('Compte responsable requis.');
         }
 
-        return $this->render('family/index.html.twig', [
-            'login' => $user->getUserIdentifier(),
-            'children' => $learners->forGuardian($user->getId()),
-        ]);
+        return $user;
     }
 }

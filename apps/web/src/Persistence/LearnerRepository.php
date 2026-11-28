@@ -60,6 +60,67 @@ final class LearnerRepository
         return is_array($row) ? $row : null;
     }
 
+    /** Uniquement les profils accessibles au responsable connecte. */
+    public function findForGuardian(int $guardianAccountId, int $learnerId): ?array
+    {
+        if ($guardianAccountId < 1 || $learnerId < 1) {
+            return null;
+        }
+
+        $statement = $this->database->connect()->prepare(
+            'SELECT l.id, l.display_name, l.grade_level
+             FROM lp_learner l
+             JOIN lp_guardian_learner gl ON gl.learner_id = l.id
+             WHERE gl.guardian_account_id = :guardian_id
+               AND l.id = :learner_id'
+        );
+        $statement->execute([
+            'guardian_id' => $guardianAccountId,
+            'learner_id' => $learnerId,
+        ]);
+
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($row) ? $row : null;
+    }
+
+    /**
+     * Mise a jour bornee en SQL a la famille authentifiee.
+     * Aucun ID de responsable ne doit etre accepte depuis un formulaire.
+     */
+    public function updateForGuardian(
+        int $guardianAccountId,
+        int $learnerId,
+        string $displayName,
+        string $grade,
+    ): bool {
+        $displayName = trim($displayName);
+        if ($guardianAccountId < 1 || $learnerId < 1 || $displayName === ''
+            || strlen($displayName) > 80 || !in_array($grade, self::GRADES, true)) {
+            throw new InvalidArgumentException('Nom de profil ou niveau scolaire invalide.');
+        }
+
+        $db = $this->database->connect();
+
+        // La jointure empêche toute modification d'un élève d'une autre famille.
+        $statement = $db->prepare(
+            'UPDATE lp_learner l
+             JOIN lp_guardian_learner gl ON gl.learner_id = l.id
+             SET l.display_name = :name, l.grade_level = :grade
+             WHERE l.id = :learner_id
+               AND gl.guardian_account_id = :guardian_id'
+        );
+        $statement->execute([
+            'name' => $displayName,
+            'grade' => $grade,
+            'learner_id' => $learnerId,
+            'guardian_id' => $guardianAccountId,
+        ]);
+
+        // MySQL rowCount vaut 0 si l'enregistrement existe mais ne change pas.
+        return $this->findForGuardian($guardianAccountId, $learnerId) !== null;
+    }
+
     /**
      * Lecture bornee a un compte responsable authentifie et autorise.
      * L'identifiant doit etre celui de la session de securite, jamais du POST.

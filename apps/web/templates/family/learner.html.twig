@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Profil {{ learner.display_name }} — Logique Progressive</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #23345b; background: #f5f7fc; }
+    body { margin: 0; }
+    * { box-sizing: border-box; }
+    main { max-width: 930px; margin: auto; padding: 30px 22px 65px; }
+    h1 { margin-bottom: 5px; }
+    h2 { font-size: 1.24rem; }
+    .card { margin-top: 24px; padding: 24px; border: 1px solid #dfe5f0;
+      border-radius: 16px; background: white; }
+    .muted { color: #5e6e89; line-height: 1.6; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+    .badge { padding: 17px; border: 1px solid #dfe5f0; border-radius: 12px; }
+    .badge strong { display: block; margin: 6px 0; }
+    .symbol { font-size: 2rem; }
+    label { display: block; font-weight: 650; margin: 15px 0 7px; }
+    input, select { font: inherit; width: 100%; padding: 11px; border: 1px solid #aebbd2;
+      background: white; border-radius: 10px; }
+    input:focus, select:focus { outline: 3px solid #cfdbf6; }
+    button { padding: 11px 16px; margin-top: 18px; font: inherit; font-weight: 650;
+      background: #293d79; color: white; border-radius: 10px; border: 0; cursor: pointer; }
+    ul { padding-left: 20px; }
+    li { margin: 8px 0; }
+    a { color: #293d79; }
+    .notice { padding: 12px 16px; background: #e8f4ec; border-radius: 10px; }
+    .error { padding: 12px 16px; background: #fff0ef; border: 1px solid #dfb1aa; border-radius: 10px; }
+  </style>
+</head>
+<body>
+<main>
+  <nav><a href="{{ path('app_family') }}">← Mon espace famille</a></nav>
+  <h1>Profil de {{ learner.display_name }}</h1>
+  <p class="muted">Niveau scolaire : <strong>{{ learner.grade_level }}</strong></p>
+
+  {% for message in app.flashes('success') %}
+    <p class="notice" role="status">{{ message }}</p>
+  {% endfor %}
+  {% for message in app.flashes('error') %}
+    <p class="error" role="alert">{{ message }}</p>
+  {% endfor %}
+
+  <section class="card">
+    <h2>Modifier le profil</h2>
+    <p class="muted">Changer la classe ne change pas les résultats déjà obtenus.</p>
+    <form method="post" action="{{ path('app_family_learner_update', {'learnerId': learner.id}) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('edit_learner_' ~ learner.id) }}">
+      <label for="display-name">Nom d'usage ou pseudonyme</label>
+      <input id="display-name" name="display_name" type="text"
+        maxlength="80" value="{{ learner.display_name }}" required>
+      <label for="grade-level">Niveau scolaire</label>
+      <select id="grade-level" name="grade_level" required>
+        {% for grade in grades %}
+          <option value="{{ grade }}" {{ learner.grade_level == grade ? 'selected' : '' }}>{{ grade }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">Enregistrer les modifications</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Progression enregistrée</h2>
+    {% if progress is empty %}
+      <p class="muted">Aucune progression permanente pour le moment. Le raccordement des exercices aux profils est la prochaine étape.</p>
+    {% else %}
+      <ul>
+        {% for item in progress %}
+          <li><strong>{{ item.group_code }}</strong> : {{ item.attempts_count }}
+            {{ item.attempts_count == 1 ? 'tentative' : 'tentatives' }},
+            meilleur score {{ item.best_stars }}/5, palier {{ item.difficulty_tier }}/3</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Badges de spécialité</h2>
+    <div class="grid">
+      {% for specialty in badges %}
+        <div class="badge">
+          <span class="symbol" aria-hidden="true">{{ specialty.icon }}</span>
+          <strong>{{ specialty.title }}</strong>
+          <p class="muted">{{ specialty.highest }}/3 rangs obtenus</p>
+          {% for badge in specialty.badges %}
+            <p>{{ badge.earned ? '🏅' : '◯' }}
+              {{ badge.title }} : {{ badge.earned ? 'obtenu' : 'à conquérir' }}</p>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+    <p class="muted"><a href="{{ path('exercise_badges', {'niveau': learner.grade_level}) }}">Voir aussi les défis par niveau scolaire</a>.
+      Les badges scolaires individuels seront associés aux exercices une fois leur niveau exact enregistré.</p>
+  </section>
+
+  <section class="card">
+    <h2>Dernières tentatives permanentes</h2>
+    {% if history is empty %}
+      <p class="muted">Aucune tentative enregistrée pour cet élève pour le moment.</p>
+    {% else %}
+      <ul>
+        {% for item in history %}
+          <li>{{ item.template_slug }} — {{ item.stars }}/5 étoiles,
+            palier {{ item.difficulty_tier }}/3,
+            le {{ item.assessed_at|date('d/m/Y à H:i') }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>
