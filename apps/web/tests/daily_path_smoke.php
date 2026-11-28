@@ -16,7 +16,8 @@ function checkDaily(bool $condition, string $reason): void
     }
 }
 
-$planner = new DailyPathPlanner(new ExerciseLibrary(), new ProgressTracker());
+$library = new ExerciseLibrary();
+$planner = new DailyPathPlanner($library, new ProgressTracker());
 $grades = GradeChallengeCatalog::GRADES;
 
 foreach ($grades as $grade) {
@@ -34,8 +35,13 @@ foreach ($grades as $grade) {
 
         $slugs = [];
         foreach ($plan['slots'] as $slot) {
-            $info = GradeChallengeCatalog::identify($slot['slug']);
-            checkDaily($info !== null && $info['grade'] === $grade
+            $metadata = $library->find($slot['slug']);
+            $offered = $metadata['badge_grades'] ?? null;
+            if (!is_array($offered)) {
+                $offered = preg_split('/[–—-]/u', (string) ($metadata['level'] ?? ''));
+            }
+            checkDaily(is_array($offered)
+                && in_array($grade, array_map('trim', $offered), true)
                 && $slot['tier'] === 1 && !$slot['done'],
                 'niveau, difficulté ou état incorrect : '.$grade);
             $slugs[] = $slot['slug'];
