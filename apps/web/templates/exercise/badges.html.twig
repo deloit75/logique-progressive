@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les badges de réussite — Logique Progressive</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #23345b; background: #f5f7fc; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1050px; margin: auto; padding: 34px 22px; }
+    a { color: #293d79; }
+    h1 { font-size: clamp(2rem, 5vw, 2.9rem); }
+    .muted { line-height: 1.65; color: #5e6d89; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; }
+    .card { padding: 24px; border: 1px solid #e1e6f2; border-radius: 17px; background: white; }
+    .card h2 { font-size: 1.2rem; }
+    .symbol { font-size: 1.9rem; }
+    .badge { margin-top: 15px; border-top: 1px solid #e5e9f2; padding-top: 14px; }
+    .rank { font-size: .83rem; font-weight: 650; color: #536184; }
+    .badge h3 { font-size: 1.05rem; margin: 5px 0 7px; }
+    .badge p { margin: 5px 0; line-height: 1.6; color: #586986; font-size: .94rem; }
+    .info { padding: 16px 20px; border-radius: 12px; background: #e9f1fb; margin: 22px 0 26px; }
+  </style>
+</head>
+<body>
+<main>
+  <nav><a href="{{ path('exercise_catalog') }}">← Catalogue des exercices</a></nav>
+  <h1>🏅 Les badges à gagner</h1>
+  <p class="muted">Chaque spécialité possède trois badges successifs. Les réussites doivent être obtenues sur des exercices corrigés par le serveur ; les paliers supérieurs demandent aussi de revenir s'entraîner plusieurs jours.</p>
+  <div class="info" role="note">
+    <strong>Catalogue des badges</strong>
+    <p class="muted">Cette page présente les objectifs, pas les résultats personnels. Le tableau des badges remportés par chaque élève sera affiché dans son profil une fois la connexion sécurisée disponible.</p>
+  </div>
+  <section class="grid" aria-label="Badges par spécialité">
+    {% for specialty in specialties %}
+      <article class="card">
+        <span class="symbol" aria-hidden="true">{{ specialty.icon }}</span>
+        <h2>{{ specialty.title }}</h2>
+        {% for badge in specialty.badges %}
+          <section class="badge">
+            <span class="rank">Badge {{ badge.rank }} sur 3</span>
+            <h3>{{ badge.title }}</h3>
+            <p>{{ badge.requiredSuccesses }} réussites à 4 ou 5 étoiles,
+              sur au moins {{ badge.requiredDays }} {{ badge.requiredDays == 1 ? 'jour' : 'jours' }}{% if badge.requiredModels > 1 %},
+              avec {{ badge.requiredModels }} types d'exercices différents{% endif %}.
+            </p>
+          </section>
+        {% endfor %}
+      </article>
+    {% endfor %}
+  </section>
+  <p class="muted">Les réussites sont comptabilisées à partir de tentatives distinctes ; soumettre deux fois la même instance ne crée pas de réussite supplémentaire. Les badges ne donnent aucune minute d'écran automatiquement.</p>
+</main>
+</body>
+</html>

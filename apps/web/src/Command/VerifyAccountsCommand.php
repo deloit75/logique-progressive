@@ -1,0 +1,127 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Command;
+
+use App\Infrastructure\Database\DatabaseConnection;
+use App\Persistence\AccountRepository;
+use App\Persistence\LearnerRepository;
+use PDO;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
+use Throwable;
+
+/**
+ * Test d'isolation des parents, mots de passe et liens enfant.
+ * Toute ecriture est annulee par ROLLBACK.
+ */
+#[AsCommand(
+    name: 'app:accounts:verify',
+    description: 'Vérifier le stockage des comptes sans créer de compte permanent'
+)]
+final class VerifyAccountsCommand extends Command
+{
+    public function __construct(
+        private readonly DatabaseConnection $database,
+        private readonly AccountRepository $accounts,
+        private readonly LearnerRepository $learners,
+    ) {
+        parent::__construct();
+    }
+
+    protected function configure(): void
+    {
+        $this->addOption('transaction-test', null, InputOption::VALUE_NONE,
+            'Insérer des comptes fictifs en transaction puis tout annuler.');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $io = new SymfonyStyle($input, $output);
+        $db = null;
+        $started = false;
+
+        try {
+            $db = $this->database->connect();
+            $existing = $db->query(
+                "SELECT COUNT(*) FROM information_schema.TABLES
+                 WHERE TABLE_SCHEMA = DATABASE()
+                   AND TABLE_NAME IN ('lp_account','lp_learner','lp_guardian_learner')"
+            )->fetchColumn();
+            if ((int) $existing !== 3) {
+                $io->error('Tables de comptes manquantes.');
+
+                return Command::FAILURE;
+            }
+            $io->success('MariaDB : tables de comptes, élèves et responsables accessibles.');
+
+            if (!$input->getOption('transaction-test')) {
+                $io->note('Lecture seule. Ajouter --transaction-test pour un essai annulé.');
+
+                return Command::SUCCESS;
+            }
+
+            $db->beginTransaction();
+            $started = true;
+            $nonce = bin2hex(random_bytes(6));
+            $login = 'test-' . $nonce;
+            $password = bin2hex(random_bytes(22));
+            $guardianId = $this->accounts->createGuardian(
+                $login, $login . '@example.invalid', $password,
+            );
+            $otherGuardianId = $this->accounts->createGuardian(
+                'other-' . $nonce, 'other-' . $nonce . '@example.invalid', $password,
+            );
+
+            $account = $this->accounts->findActiveByLogin($login);
+            if (!is_array($account)
+                || (int) $account['id'] !== $guardianId
+                || $account['role'] !== 'guardian'
+                || !str_starts_with((string) $account['password_hash'], '$argon2id$')
+                || !$this->accounts->verifyPassword($account, $password)
+                || $this->accounts->verifyPassword($account, $password . 'incorrect')) {
+                throw new \RuntimeException('Contrôle de compte ou hachage échoué.');
+            }
+
+            $learnerId = $this->accounts->createLearnerForGuardian(
+                $guardianId, 'Profil de contrôle', '6e',
+            );
+
+            $own = $this->learners->forGuardian($guardianId);
+            $others = $this->learners->forGuardian($otherGuardianId);
+            if (!$this->accounts->guardianCanAccess($guardianId, $learnerId)
+                || $this->accounts->guardianCanAccess($otherGuardianId, $learnerId)
+                || count($own) !== 1 || count($others) !== 0
+                || (int) $own[0]['id'] !== $learnerId) {
+                throw new \RuntimeException('Isolation entre responsables échouée.');
+            }
+
+            $db->rollBack();
+            $started = false;
+            $check = $db->prepare('SELECT COUNT(*) FROM lp_account WHERE id = :id');
+            $check->execute(['id' => $guardianId]);
+            if ((int) $check->fetchColumn() !== 0) {
+                throw new \RuntimeException('Compte factice non annulé.');
+            }
+
+            $io->success(
+                'Contrôle réussi : Argon2id, responsable, élève, isolation des accès. ' .
+                'ROLLBACK confirmé, aucun compte fictif conservé.'
+            );
+
+            return Command::SUCCESS;
+        } catch (Throwable) {
+            if ($started && $db instanceof PDO && $db->inTransaction()) {
+                $db->rollBack();
+            }
+            $io->error('Contrôle des comptes échoué. Transaction annulée si elle était active.');
+
+            return Command::FAILURE;
+        }
+    }
+}

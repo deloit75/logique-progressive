@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Achievement\BadgeRepository;
 use App\Exercise\ExerciseLibrary;
 use App\Exercise\ExerciseToken;
 use App\Infrastructure\Database\DatabaseConnection;
@@ -32,6 +33,7 @@ final class VerifyStorageCommand extends Command
         private readonly DatabaseConnection $database,
         private readonly LearnerRepository $learners,
         private readonly AttemptRepository $attempts,
+        private readonly BadgeRepository $badges,
         private readonly ExerciseLibrary $exercises,
         private readonly ExerciseToken $tokens,
     ) {
@@ -108,6 +110,38 @@ final class VerifyStorageCommand extends Command
                 throw new \RuntimeException('Historique ou progression incohérents.');
             }
 
+            // Un seul exercice reussi ne debloque pas de badge.
+            $initialBadges = $this->badges->forLearner($learnerId);
+            $logic = array_values(array_filter(
+                $initialBadges,
+                static fn (array $specialty): bool => $specialty['code'] === 'raisonnement',
+            ));
+            if (count($logic) !== 1 || $logic[0]['highest'] !== 0) {
+                throw new \RuntimeException('Badge obtenu prématurément.');
+            }
+
+            // Deux autres instances distinctes doivent debloquer Éclaireur.
+            for ($round = 0; $round < 2; ++$round) {
+                $nextParameters = $this->exercises->generateParameters($slug, 1);
+                $nextToken = $this->tokens->issue($slug, (int) $meta['version'], $nextParameters);
+                $nextExercise = $this->exercises->build($slug, $nextParameters);
+                $nextAnswers = array_column($nextExercise['steps'], 'expected', 'id');
+                $awarded = $this->attempts->record($learnerId, $slug, $nextToken, $nextAnswers);
+                if (!$awarded['recorded'] || $awarded['stars'] !== 5) {
+                    throw new \RuntimeException('Tentative de badge non enregistrée.');
+                }
+            }
+
+            $newBadges = $this->badges->forLearner($learnerId);
+            $logic = array_values(array_filter(
+                $newBadges,
+                static fn (array $specialty): bool => $specialty['code'] === 'raisonnement',
+            ));
+            if (count($logic) !== 1 || $logic[0]['highest'] !== 1
+                || $logic[0]['successes'] !== 3) {
+                throw new \RuntimeException('Attribution du badge Éclaireur incorrecte.');
+            }
+
             // Ne jamais laisser le mode transaction-test valider les donnees.
             $db->rollBack();
             $started = false;
@@ -119,7 +153,7 @@ final class VerifyStorageCommand extends Command
             }
 
             $io->success(
-                'Test validé : profil, 5 étoiles, historique et anti-doublon. ' .
+                'Test validé : profil, 5 étoiles, historique, anti-doublon et badges. ' .
                 'ROLLBACK confirmé, aucune donnée fictive conservée.'
             );
 
