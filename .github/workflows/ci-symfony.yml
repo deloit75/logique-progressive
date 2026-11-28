@@ -50,6 +50,8 @@ jobs:
           APP_DEBUG: '0'
           APP_SECRET: ci-placeholder-do-not-use-for-production
         run: |
+          # Fichier local vide pour le runtime Symfony ; aucun secret dans Git.
+          touch .env
           php bin/console lint:yaml config/packages/security.yaml config/packages/framework.yaml
           php bin/console debug:router app_login
           php bin/console debug:router app_family
