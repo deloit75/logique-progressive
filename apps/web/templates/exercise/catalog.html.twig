@@ -13,9 +13,11 @@
 <main id="contenu" class="site-main page-catalog">
   <nav><a href="{{ path('app_home') }}">← Accueil</a></nav>
   <section class="page-heading">
-    <p class="eyebrow">Bibliothèque de défis · CM2 et 6e</p>
+    <p class="eyebrow">Bibliothèque de défis · du CP à la terminale</p>
     <h1>Choisis ton défi</h1>
-    <p class="muted">Les défis renouvellent leurs données et font progresser ta méthode. Tu avances par étapes, puis tu découvres les corrections expliquées.</p>
+    <p class="muted">Douze nouvelles aventures par classe : logique, calcul, données et géométrie.
+      Les situations et les nombres changent à chaque essai. Les trois paliers t'aident à gagner en autonomie,
+      avec une correction expliquée après chaque défi.</p>
   </section>
   {% if activeLearner is not null %}
     <section class="progress" role="status">
@@ -43,11 +45,26 @@
       Une activité choisie selon tes essais précédents.
     </section>
   {% endif %}
-  <nav class="filters" aria-label="Filtrer les exercices par niveau">
-    <a href="{{ path('exercise_catalog') }}" {% if selectedLevel == 'tous' %}aria-current="page"{% endif %}>Tous les niveaux</a>
-    <a href="{{ path('exercise_catalog', {niveau: 'cm2'}) }}" {% if selectedLevel == 'cm2' %}aria-current="page"{% endif %}>CM2</a>
-    <a href="{{ path('exercise_catalog', {niveau: '6e'}) }}" {% if selectedLevel == '6e' %}aria-current="page"{% endif %}>6e</a>
+  <div class="section-title">
+    <h2>Choisir une classe</h2>
+    <span class="pill">{{ visibleCount }} {{ visibleCount == 1 ? 'défi' : 'défis' }} disponibles</span>
+  </div>
+  <div class="achievement-key" aria-label="Couleur des cycles">
+    <span><b></b> Primaire</span><span><b></b> Collège</span><span><b></b> Lycée</span>
+  </div>
+  <nav class="levels" aria-label="Filtrer les exercices par niveau scolaire">
+    {% for grade in gradeLevels %}
+      {% set stage = grade in ['CP','CE1','CE2','CM1','CM2']
+        ? 'primaire' : (grade in ['6e','5e','4e','3e'] ? 'college' : 'lycee') %}
+      <a class="level" data-stage="{{ stage }}"
+        href="{{ path('exercise_catalog', {niveau: grade|lower}) }}"
+        {% if selectedLevel == grade|lower %}aria-current="page"{% endif %}>{{ grade }}</a>
+    {% endfor %}
+    <a class="level" href="{{ path('exercise_catalog', {niveau: 'tous'}) }}"
+      {% if selectedLevel == 'tous' %}aria-current="page"{% endif %}>Tous les niveaux</a>
   </nav>
+  <p class="muted">Pour changer de difficulté ou essayer une classe supérieure, choisis son onglet.
+    Les résultats obtenus pour chaque niveau restent enregistrés dans le profil sélectionné.</p>
   <section class="grid" aria-label="Catalogue des exercices">
     {% for slug, exercise in exercises %}
       <a class="card feature-card" href="{{ path('exercise_play', {slug: slug}) }}">

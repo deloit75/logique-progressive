@@ -34,9 +34,24 @@ final class SchoolBadgeRepository
             throw new InvalidArgumentException('Élève ou niveau scolaire invalide.');
         }
 
+        // Avec douze classes ouvertes, ne pas afficher plus de cent médailles
+        // vierges : montrer la classe actuelle et les classes réellement pratiquées.
+        $query = $this->database->connect()->prepare(
+            "SELECT DISTINCT JSON_UNQUOTE(JSON_EXTRACT(parameters_json, '$.grade')) AS practiced
+             FROM lp_attempt
+             WHERE learner_id = :learner_id
+               AND JSON_EXTRACT(parameters_json, '$.grade') IS NOT NULL"
+        );
+        $query->execute(['learner_id' => $learnerId]);
+        $practiced = array_fill_keys(array_filter(
+            $query->fetchAll(PDO::FETCH_COLUMN),
+            static fn (mixed $grade): bool => is_string($grade) && $grade !== '',
+        ), true);
+        $practiced[$currentGrade] = true;
+
         $grades = [];
         foreach ($this->program->levels() as $item) {
-            if ($item['available'] || $item['grade'] === $currentGrade) {
+            if (isset($practiced[$item['grade']])) {
                 $grades[] = $item['grade'];
             }
         }

@@ -30,8 +30,13 @@ $active = array_values(array_map(
     static fn (array $l): string => $l['grade'],
     array_filter($levels, static fn (array $l): bool => $l['available']),
 ));
-if ($active !== ['CM2', '6e']) {
-    throw new RuntimeException('Ne pas annoncer de niveaux sans exercice.');
+if ($active !== array_column($levels, 'grade')) {
+    throw new RuntimeException('Les douze niveaux doivent maintenant proposer des exercices.');
+}
+foreach ($levels as $level) {
+    if ($level['modelCount'] < 12) {
+        throw new RuntimeException('Couverture insuffisante : '.$level['grade']);
+    }
 }
 
 foreach (['CM2', '6e'] as $grade) {
@@ -47,10 +52,10 @@ foreach (['CM2', '6e'] as $grade) {
     }
 }
 
-$planned = $program->catalog('5e');
-if ($find($planned, 'calcul')['available']
-    || $find($planned, 'calcul')['badges'][0]['earned']) {
-    throw new RuntimeException('Un niveau sans exercice ne doit pas attribuer de badge.');
+$fifth = $program->catalog('5e');
+if (!$find($fifth, 'calcul')['available']
+    || $find($fifth, 'calcul')['badges'][0]['earned']) {
+    throw new RuntimeException('Les exercices de 5e doivent exister sans badge offert au départ.');
 }
 
 $cm2First = $program->evaluate([
@@ -91,6 +96,8 @@ $expert = $program->evaluate([
         'practice_day' => '2026-10-02', 'difficulty_tier' => 2, 'successful' => 5],
     ['template_slug' => 'suite-numerique', 'grade_level' => 'CM2',
         'practice_day' => '2026-10-03', 'difficulty_tier' => 3, 'successful' => 5],
+    ['template_slug' => 'cm2-suite', 'grade_level' => 'CM2',
+        'practice_day' => '2026-10-03', 'difficulty_tier' => 3, 'successful' => 3],
 ], 'CM2');
 $logic = $find($expert, 'raisonnement');
 if ($logic['highest'] !== 3 || !$logic['suggestNextLevel']

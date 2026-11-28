@@ -38,6 +38,7 @@ jobs:
         working-directory: apps/web
         run: |
           php tests/exercises_smoke.php
+          php tests/grade_catalog_smoke.php
           php tests/progression_smoke.php
           php tests/badges_smoke.php
           php tests/school_badges_smoke.php
@@ -99,6 +100,17 @@ jobs:
           code=$(curl --silent --max-time 5 -o /tmp/logique-home.html -w '%{http_code}' http://127.0.0.1:8098/)
           test "$code" = 200
           grep -q '/assets/brand.css' /tmp/logique-home.html
+          code=$(curl --silent --max-time 10 -o /tmp/logique-cp.html -w '%{http_code}' 'http://127.0.0.1:8098/exercices?niveau=cp')
+          test "$code" = 200
+          grep -q '12 défis' /tmp/logique-cp.html
+          grep -q 'Le train des nombres' /tmp/logique-cp.html
+          code=$(curl --silent --max-time 10 -o /tmp/logique-tle.html -w '%{http_code}' 'http://127.0.0.1:8098/exercices?niveau=tle')
+          test "$code" = 200
+          grep -q '12 défis' /tmp/logique-tle.html
+          grep -q 'Les suites géométriques' /tmp/logique-tle.html
+          code=$(curl --silent --max-time 10 -o /tmp/logique-play.html -w '%{http_code}' 'http://127.0.0.1:8098/exercices/atelier/tle-cubes')
+          test "$code" = 200
+          grep -q 'volume' /tmp/logique-play.html
           grep -q 'site-header' /tmp/logique-home.html
           test -s public/assets/brand.css
           test -s public/assets/logique-mark.svg

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Exercise\ExerciseLibrary;
+use App\Exercise\GradeChallengeCatalog;
 use App\Exercise\ExerciseGradeResolver;
 use App\Persistence\AttemptRepository;
 use App\Security\ActiveLearnerContext;
@@ -31,29 +32,28 @@ final class ExerciseController extends AbstractController
         AttemptRepository $attempts,
     ): Response {
         $learner = $activeLearner->resolve($request, $this->practitioner());
-        $requested = $request->query->all()['niveau'] ?? 'tous';
-        $level = is_string($requested) && in_array($requested, ['cm2', '6e'], true)
-            ? $requested
-            : 'tous';
+        $grades = GradeChallengeCatalog::GRADES;
+        $validLevels = array_map('strtolower', $grades);
+        $fallback = $learner !== null ? strtolower((string) $learner['grade_level']) : '6e';
+        $requested = $request->query->all()['niveau'] ?? $fallback;
+        $level = is_string($requested)
+            && ($requested === 'tous' || in_array(strtolower($requested), $validLevels, true))
+            ? strtolower($requested)
+            : $fallback;
 
         $all = $library->all();
-        $exercises = $all;
-        if ($level !== 'tous') {
-            $target = $level === 'cm2' ? 'CM2' : '6e';
-            $exercises = array_filter(
-                $exercises,
-                static fn (array $exercise): bool => str_contains((string) $exercise['level'], $target),
-            );
-        }
+        $exercises = $this->forGrade($all, $level);
 
         $stored = $request->getSession()->get(ProgressTracker::SESSION_KEY, []);
         $state = $learner !== null ? $attempts->stateForLearner((int) $learner['id'])
             : (is_array($stored) ? $stored : []);
-        $suggestedSlug = $progress->recommend($state, $all);
+        $suggestedSlug = $progress->recommend($state, $exercises);
 
         return $this->render('exercise/catalog.html.twig', [
             'exercises' => $exercises,
             'selectedLevel' => $level,
+            'gradeLevels' => $grades,
+            'visibleCount' => count($exercises),
             'progress' => $progress->overview($state),
             'suggestedSlug' => $suggestedSlug,
             'suggested' => $suggestedSlug === null ? null : $all[$suggestedSlug],
@@ -75,7 +75,8 @@ final class ExerciseController extends AbstractController
         $state = $learner !== null ? $attempts->stateForLearner((int) $learner['id'])
             : (is_array($stored) ? $stored : []);
         $all = $library->all();
-        $suggestedSlug = $tracker->recommend($state, $all);
+        $grade = $learner !== null ? strtolower((string) $learner['grade_level']) : '6e';
+        $suggestedSlug = $tracker->recommend($state, $this->forGrade($all, $grade));
 
         return $this->render('exercise/progress.html.twig', [
             'progress' => $tracker->overview($state),
@@ -205,7 +206,12 @@ final class ExerciseController extends AbstractController
         }, $askedSteps);
 
         $all = $library->all();
-        $nextSlug = $results === null ? null : $progress->recommend($state, $all, $slug);
+        $currentGrade = $learner !== null
+            ? strtolower((string) $learner['grade_level'])
+            : strtolower((string) explode('–', (string) $metadata['level'])[0]);
+        $nextSlug = $results === null ? null : $progress->recommend(
+            $state, $this->forGrade($all, $currentGrade), $slug,
+        );
 
         return $this->render('exercise/atelier.html.twig', [
             'slug' => $slug,
@@ -225,6 +231,29 @@ final class ExerciseController extends AbstractController
             'studentMode' => $this->getUser() instanceof StudentUser,
             'challengeGrade' => is_string($params['grade'] ?? null) ? $params['grade'] : null,
         ]);
+    }
+
+    /**
+     * @param array<string,array<string,mixed>> $catalog
+     * @return array<string,array<string,mixed>>
+     */
+    private function forGrade(array $catalog, string $grade): array
+    {
+        if ($grade === 'tous') {
+            return $catalog;
+        }
+
+        $target = strtoupper($grade);
+        return array_filter($catalog, static function (array $metadata) use ($target): bool {
+            $offered = $metadata['badge_grades'] ?? null;
+            if (!is_array($offered)) {
+                $offered = preg_split('/[–—-]/u', (string) ($metadata['level'] ?? ''));
+            }
+
+            return is_array($offered) && in_array(
+                $target, array_map(static fn (string $x): string => strtoupper(trim($x)), $offered), true,
+            );
+        });
     }
 
     private function practitioner(): GuardianUser|StudentUser|null

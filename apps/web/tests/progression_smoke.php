@@ -62,7 +62,11 @@ if ($progress->tier($state, 'suite-numerique') !== 2) {
 }
 
 // En cas de difficulte, proposer un autre exercice du meme domaine.
-$next = $progress->recommend($state, $library->all(), 'suite-numerique');
+$legacy = array_intersect_key($library->all(), array_flip([
+    'suite-numerique', 'enquete-animaux', 'billets-musee', 'bibliotheque',
+    'jardin-rectangulaire', 'horaires-bus', 'gateaux-partages', 'robot-grille',
+]));
+$next = $progress->recommend($state, $legacy, 'suite-numerique');
 if ($next !== 'enquete-animaux') {
     throw new RuntimeException('Recommandation de soutien incorrecte.');
 }

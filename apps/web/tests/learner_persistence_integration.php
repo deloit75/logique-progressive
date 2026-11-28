@@ -153,6 +153,26 @@ try {
     $global = $specialties->forLearner($learnerId);
     ensure(count($global) === 4, 'les badges généraux doivent être accessibles');
 
+    // Vérifier qu'un modèle ajouté en 6e écrit et fait progresser la même
+    // compétence sans réécrire les anciennes tentatives CM2.
+    $newSlug = '6e-equation';
+    $newParams = $library->generateParameters($newSlug, 1);
+    $newParams['learner'] = $learnerId;
+    $newParams['grade'] = $grades->forChallenge($newSlug, '6e');
+    ensure($newParams['grade'] === '6e', 'niveau du défi ajouté incorrect');
+    $newMeta = $library->find($newSlug);
+    $newToken = $tokenService->issue($newSlug, (int) $newMeta['version'], $newParams);
+    $newExercise = $library->build($newSlug, $newParams);
+    $newAnswers = array_column($newExercise['steps'], 'expected', 'id');
+    $newResult = $attempts->record($learnerId, $newSlug, $newToken, $newAnswers);
+    ensure($newResult['recorded'] && $newResult['stars'] === 5,
+        'nouveau modèle de 6e non enregistré');
+    ensure($attempts->stateForLearner($learnerId)['count'] === $beforeCount + 4
+        && $tracker->groupFor($newSlug) === 'calcul',
+        'nouveau défi absent de l’historique ou de la compétence');
+    ensure($find($schoolBadges->forLearner($learnerId, '6e'), 'calcul')['successes'] === 1,
+        'réussite du nouveau défi absente des badges de 6e');
+
     $db->rollBack();
 } catch (Throwable $e) {
     if ($db->inTransaction()) {
@@ -164,4 +184,4 @@ try {
 ensure($attempts->stateForLearner($learnerId)['count'] === $beforeCount,
     'la transaction ne doit laisser aucune tentative fictive');
 
-echo "OK : profils autorisés, jetons signés, étoiles durables, paliers et badges CM2/6e.\n";
+echo "OK : profils autorisés, jetons signés, nouveautés 6e, paliers et badges CM2/6e.\n";

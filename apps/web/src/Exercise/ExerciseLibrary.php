@@ -50,7 +50,7 @@ final class ExerciseLibrary
                 'version' => 1,
                 'icon' => '📚',
             ],
-        ] + AdditionalExercises::all();
+        ] + AdditionalExercises::all() + GradeChallengeCatalog::all();
     }
 
     /** @return array<string, mixed>|null */
@@ -72,7 +72,9 @@ final class ExerciseLibrary
             ],
             'enquete-animaux' => $this->generateAnimalParameters(),
             'bibliotheque' => $this->generateLibraryParameters(),
-            default => AdditionalExercises::generate($slug),
+            default => GradeChallengeCatalog::identify($slug) !== null
+                ? GradeChallengeCatalog::generate($slug, $tier)
+                : AdditionalExercises::generate($slug),
         };
 
         return DifficultyAdjuster::apply($slug, $parameters, $tier);
@@ -89,7 +91,9 @@ final class ExerciseLibrary
             'billets-musee' => $this->buildMuseum($params),
             'enquete-animaux' => $this->buildAnimals($params),
             'bibliotheque' => $this->buildLibrary($params),
-            default => AdditionalExercises::build($slug, $params),
+            default => GradeChallengeCatalog::identify($slug) !== null
+                ? GradeChallengeCatalog::build($slug, $params)
+                : AdditionalExercises::build($slug, $params),
         };
     }
 

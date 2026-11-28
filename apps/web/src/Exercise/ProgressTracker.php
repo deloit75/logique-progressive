@@ -33,12 +33,12 @@ final class ProgressTracker
     /** Famille de competence stable pour la progression persistante. */
     public function groupFor(string $slug): ?string
     {
-        return self::GROUPS[$slug] ?? null;
+        return self::GROUPS[$slug] ?? (GradeChallengeCatalog::identify($slug)['group'] ?? null);
     }
 
     public function tier(array $state, string $slug): int
     {
-        $group = self::GROUPS[$slug] ?? null;
+        $group = $this->groupFor($slug);
         if ($group === null) {
             return 1;
         }
@@ -54,7 +54,7 @@ final class ProgressTracker
      */
     public function record(array $state, string $slug, int $stars, string $signedToken): array
     {
-        $group = self::GROUPS[$slug] ?? null;
+        $group = $this->groupFor($slug);
         if ($group === null || $stars < 0 || $stars > 5) {
             return ['state' => $state, 'recorded' => false, 'tierChanged' => false];
         }
@@ -148,16 +148,16 @@ final class ProgressTracker
         if (is_string($weakGroup)) {
             $sameGroup = array_values(array_filter(
                 $candidates,
-                static fn (string $slug): bool => (self::GROUPS[$slug] ?? null) === $weakGroup,
+                fn (string $slug): bool => $this->groupFor($slug) === $weakGroup,
             ));
             if ($sameGroup !== []) {
                 $candidates = $sameGroup;
             }
         }
 
-        usort($candidates, static function (string $a, string $b) use ($state): int {
-            $aGroup = self::GROUPS[$a] ?? '';
-            $bGroup = self::GROUPS[$b] ?? '';
+        usort($candidates, function (string $a, string $b) use ($state): int {
+            $aGroup = $this->groupFor($a) ?? '';
+            $bGroup = $this->groupFor($b) ?? '';
             $aGroupCount = (int) ($state['groups'][$aGroup]['count'] ?? 0);
             $bGroupCount = (int) ($state['groups'][$bGroup]['count'] ?? 0);
             $aCount = (int) ($state['byModel'][$a] ?? 0);
