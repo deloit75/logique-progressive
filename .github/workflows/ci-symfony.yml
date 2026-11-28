@@ -49,6 +49,7 @@ jobs:
           APP_ENV: test
           APP_DEBUG: '0'
           APP_SECRET: ci-placeholder-do-not-use-for-production
+          DEFAULT_URI: https://example.invalid
         run: |
           # Fichier local vide pour le runtime Symfony ; aucun secret dans Git.
           touch .env
