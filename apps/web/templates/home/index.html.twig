@@ -121,7 +121,11 @@
         <header>
             <div class="brand">Logique Progressive</div>
             <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-                <a href="{{ path('app_family') }}">Espace famille</a>
+                {% if is_granted('ROLE_ELEVE') %}
+                    <a href="{{ path('app_student_dashboard') }}">Mon espace élève</a>
+                {% else %}
+                    <a href="{{ path('app_family') }}">Espace famille</a>
+                {% endif %}
                 <span class="badge">Prototype</span>
             </div>
         </header>

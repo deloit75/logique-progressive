@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Connexion responsable — Logique Progressive</title>
+  <title>Connexion — Logique Progressive</title>
   <style>
     :root { font-family: system-ui, sans-serif; color: #23345b; background: #f5f7fc; }
     body { margin: 0; }
@@ -27,13 +27,13 @@
 <main>
   <p><a href="{{ path('app_home') }}">← Accueil</a></p>
   <div class="card">
-    <h1>Connexion responsable</h1>
-    <p class="muted">Accédez à votre espace familial. Les comptes sont créés de façon contrôlée ; l'inscription publique n'est pas encore ouverte.</p>
+    <h1>Connexion</h1>
+    <p class="muted">Parents et élèves utilisent leur identifiant personnel. Le parent gère les accès des enfants depuis son espace famille ; l'inscription publique reste fermée.</p>
     {% if has_error %}
       <p class="error" role="alert">Connexion impossible. Vérifiez vos identifiants ou réessayez plus tard.</p>
     {% endif %}
     <form method="post" action="{{ path('app_login') }}">
-      <label for="username">Identifiant ou adresse électronique</label>
+      <label for="username">Identifiant (ou adresse email pour un parent)</label>
       <input id="username" name="_username" type="text" maxlength="190"
         value="{{ last_username }}" autocomplete="username" autocapitalize="off"
         spellcheck="false" required autofocus>

@@ -9,6 +9,7 @@ use App\Exercise\ExerciseGradeResolver;
 use App\Persistence\AttemptRepository;
 use App\Security\ActiveLearnerContext;
 use App\Security\GuardianUser;
+use App\Security\StudentUser;
 use Throwable;
 use App\Exercise\ExerciseScorer;
 use App\Exercise\ExerciseScaffolder;
@@ -29,8 +30,7 @@ final class ExerciseController extends AbstractController
         ActiveLearnerContext $activeLearner,
         AttemptRepository $attempts,
     ): Response {
-        $learner = $activeLearner->resolve($request, $this->getUser() instanceof GuardianUser
-            ? $this->getUser() : null);
+        $learner = $activeLearner->resolve($request, $this->practitioner());
         $requested = $request->query->all()['niveau'] ?? 'tous';
         $level = is_string($requested) && in_array($requested, ['cm2', '6e'], true)
             ? $requested
@@ -58,6 +58,7 @@ final class ExerciseController extends AbstractController
             'suggestedSlug' => $suggestedSlug,
             'suggested' => $suggestedSlug === null ? null : $all[$suggestedSlug],
             'activeLearner' => $learner,
+            'studentMode' => $this->getUser() instanceof StudentUser,
         ]);
     }
 
@@ -69,8 +70,7 @@ final class ExerciseController extends AbstractController
         ActiveLearnerContext $activeLearner,
         AttemptRepository $attempts,
     ): Response {
-        $learner = $activeLearner->resolve($request, $this->getUser() instanceof GuardianUser
-            ? $this->getUser() : null);
+        $learner = $activeLearner->resolve($request, $this->practitioner());
         $stored = $request->getSession()->get(ProgressTracker::SESSION_KEY, []);
         $state = $learner !== null ? $attempts->stateForLearner((int) $learner['id'])
             : (is_array($stored) ? $stored : []);
@@ -82,6 +82,7 @@ final class ExerciseController extends AbstractController
             'suggestedSlug' => $suggestedSlug,
             'suggested' => $suggestedSlug === null ? null : $all[$suggestedSlug],
             'activeLearner' => $learner,
+            'studentMode' => $this->getUser() instanceof StudentUser,
         ]);
     }
 
@@ -105,8 +106,7 @@ final class ExerciseController extends AbstractController
 
         $session = $request->getSession();
         $stored = $session->get(ProgressTracker::SESSION_KEY, []);
-        $learner = $activeLearner->resolve($request, $this->getUser() instanceof GuardianUser
-            ? $this->getUser() : null);
+        $learner = $activeLearner->resolve($request, $this->practitioner());
         $learnerId = $learner === null ? null : (int) $learner['id'];
         $state = $learnerId !== null ? $attempts->stateForLearner($learnerId)
             : (is_array($stored) ? $stored : []);
@@ -222,7 +222,16 @@ final class ExerciseController extends AbstractController
             'nextSlug' => $nextSlug,
             'next' => $nextSlug === null ? null : $all[$nextSlug],
             'activeLearner' => $learner,
+            'studentMode' => $this->getUser() instanceof StudentUser,
             'challengeGrade' => is_string($params['grade'] ?? null) ? $params['grade'] : null,
         ]);
+    }
+
+    private function practitioner(): GuardianUser|StudentUser|null
+    {
+        $user = $this->getUser();
+
+        return $user instanceof GuardianUser || $user instanceof StudentUser
+            ? $user : null;
     }
 }

@@ -47,7 +47,7 @@
       <strong>{{ activeLearner.display_name }}</strong>.
       Les étoiles seront sauvegardées dans ce profil.
       {% if challengeGrade is not null %}Défi de niveau {{ challengeGrade }}.{% endif %}
-      <a href="{{ path('app_family') }}">Changer d'élève</a>.</div>
+      <a href="{{ path(studentMode ? 'app_student_dashboard' : 'app_family') }}">{{ studentMode ? 'Mon espace élève' : 'Changer d’élève' }}</a>.</div>
   {% else %}
     <div class="progress">Mode découverte : progression provisoire.
       <a href="{{ path('app_family') }}">Choisir un profil élève</a>.</div>

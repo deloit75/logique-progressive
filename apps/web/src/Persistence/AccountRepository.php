@@ -160,6 +160,50 @@ final class AccountRepository
     }
 
     /** @return array<string, mixed>|null */
+    public function findActiveLoginAccount(string $identifier): ?array
+    {
+        $identifier = strtolower(trim($identifier));
+        if ($identifier === '' || strlen($identifier) > 190) {
+            return null;
+        }
+
+        $statement = $this->database->connect()->prepare(
+            "SELECT a.id, a.login, a.password_hash, a.role,
+                    l.id AS learner_id
+             FROM lp_account a
+             LEFT JOIN lp_learner l ON l.linked_account_id = a.id
+             WHERE (a.login = :login OR a.email = :email)
+               AND a.enabled = 1 AND a.role IN ('guardian', 'learner')
+             LIMIT 1"
+        );
+        $statement->execute(['login' => $identifier, 'email' => $identifier]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($row) ? $row : null;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function findActiveLoginAccountById(int $accountId): ?array
+    {
+        if ($accountId < 1) {
+            return null;
+        }
+
+        $statement = $this->database->connect()->prepare(
+            "SELECT a.id, a.login, a.password_hash, a.role,
+                    l.id AS learner_id
+             FROM lp_account a
+             LEFT JOIN lp_learner l ON l.linked_account_id = a.id
+             WHERE a.id = :id AND a.enabled = 1
+               AND a.role IN ('guardian', 'learner')"
+        );
+        $statement->execute(['id' => $accountId]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($row) ? $row : null;
+    }
+
+    /** @return array<string, mixed>|null */
     public function findActiveGuardianByIdentifier(string $identifier): ?array
     {
         $identifier = strtolower(trim($identifier));

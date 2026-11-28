@@ -11,6 +11,7 @@ use App\Persistence\FamilyRepository;
 use App\Persistence\InvitationRepository;
 use App\Persistence\AttemptRepository;
 use App\Persistence\LearnerRepository;
+use App\Persistence\StudentAccountRepository;
 use App\Security\GuardianUser;
 use App\Security\ActiveLearnerContext;
 use InvalidArgumentException;
@@ -90,6 +91,7 @@ final class FamilyController extends AbstractController
         AttemptRepository $attempts,
         BadgeRepository $badges,
         SchoolBadgeRepository $schoolBadges,
+        StudentAccountRepository $studentAccounts,
     ): Response {
         $user = $this->guardian();
         $learner = $learners->findForGuardian($user->getId(), $learnerId);
@@ -101,6 +103,7 @@ final class FamilyController extends AbstractController
         $response = $this->render('family/learner.html.twig', [
             'learner' => $learner,
             'grades' => AccountRepository::gradeLevels(),
+            'studentAccount' => $studentAccounts->status($user->getId(), $learnerId),
             'history' => $attempts->recentForLearner($learnerId, 20),
             'progress' => $attempts->progressForLearner($learnerId),
             'badges' => $badges->forLearner($learnerId),

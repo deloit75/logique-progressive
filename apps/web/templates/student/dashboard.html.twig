@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Mon espace élève — Logique Progressive</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #23345b; background: #f5f7fc; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 930px; margin: auto; padding: 28px 22px 65px; }
+    header { display: flex; justify-content: space-between; gap: 20px; align-items: center; flex-wrap: wrap; }
+    h1 { font-size: clamp(2rem, 5vw, 2.8rem); margin: 25px 0 8px; }
+    h2 { font-size: 1.3rem; }
+    .card { padding: 24px; margin: 22px 0; background: white; border-radius: 17px;
+      border: 1px solid #dfe5f0; }
+    .muted { color: #5e6e89; line-height: 1.6; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+    .badge { padding: 15px; border: 1px solid #dce3f2; border-radius: 12px; }
+    .symbol { font-size: 1.9rem; }
+    .action { display: inline-block; padding: 12px 19px; border-radius: 11px; background: #293d79;
+      color: white; text-decoration: none; font-weight: 650; }
+    button { font: inherit; background: white; color: #293d79; border: 1px solid #aebbd2;
+      border-radius: 9px; padding: 10px 15px; cursor: pointer; }
+    a { color: #293d79; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="{{ path('app_home') }}">← Accueil</a>
+    <form method="post" action="{{ path('app_logout') }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+      <button type="submit">Me déconnecter</button>
+    </form>
+  </header>
+
+  <h1>Bonjour {{ learner.display_name }} ! 🎒</h1>
+  <p class="muted">Bienvenue dans ton espace personnel · niveau {{ learner.grade_level }}.
+    Tous tes exercices sont enregistrés pour toi.</p>
+  <p><a class="action" href="{{ path('exercise_catalog') }}">Commencer un exercice</a>
+    <a href="{{ path('exercise_progress') }}">Voir toute ma progression</a></p>
+
+  <section class="card">
+    <h2>Mon parcours</h2>
+    {% if progress is empty %}
+      <p class="muted">Tu n'as pas encore fait d'exercice enregistré. Choisis ton premier défi !</p>
+    {% else %}
+      <div class="grid">
+        {% for item in progress %}
+          <div class="badge">
+            <strong>{{ item.group_code }}</strong>
+            <p>{{ item.attempts_count }} essais · palier {{ item.difficulty_tier }}/3</p>
+            <p class="muted">Meilleur résultat : {{ item.best_stars }}/5 étoiles</p>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Mes badges de spécialité</h2>
+    <div class="grid">
+      {% for specialty in badges %}
+        <div class="badge">
+          <span class="symbol" aria-hidden="true">{{ specialty.icon }}</span>
+          <strong>{{ specialty.title }}</strong>
+          <p>{{ specialty.highest }}/3 rangs obtenus</p>
+          {% for badge in specialty.badges %}
+            <p>{{ badge.earned ? '🏅' : '◯' }} {{ badge.title }}
+              — {{ badge.earned ? 'obtenu !' : 'à conquérir' }}</p>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Mes badges par niveau scolaire</h2>
+    {% for collection in schoolCollections %}
+      <h3>{{ collection.grade }}</h3>
+      <div class="grid">
+        {% for specialty in collection.specialties %}
+          {% if specialty.available %}
+            <div class="badge">
+              <strong>{{ specialty.icon }} {{ specialty.title }}</strong>
+              {% for badge in specialty.badges %}
+                <p>{{ badge.earned ? '🏅' : '◯' }} {{ badge.name }}
+                  — {{ badge.earned ? 'obtenu !' : 'à conquérir' }}</p>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </section>
+
+  <section class="card">
+    <h2>Mes derniers exercices</h2>
+    {% if history is empty %}
+      <p class="muted">Aucune tentative enregistrée.</p>
+    {% else %}
+      <ul>
+        {% for item in history %}
+          <li>{{ item.template_slug }} : {{ item.stars }}/5 étoiles
+            · {{ item.assessed_at|date('d/m/Y à H:i') }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+  <p class="muted">Tu peux progresser à ton rythme. Les badges ne sont pas un classement des élèves.</p>
+</main>
+</body>
+</html>

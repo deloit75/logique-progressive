@@ -11,10 +11,10 @@ use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
 
 /**
- * Seuls les comptes "guardian" actifs peuvent se connecter.
- * La relecture en base a chaque requete invalide les comptes desactives.
+ * Un seul pare-feu, deux types d'identités au rôle explicitement distinct.
+ * La relecture en base désactive immédiatement un compte suspendu.
  *
- * @implements UserProviderInterface<GuardianUser>
+ * @implements UserProviderInterface<UserInterface>
  */
 final class GuardianUserProvider implements UserProviderInterface
 {
@@ -24,7 +24,7 @@ final class GuardianUserProvider implements UserProviderInterface
 
     public function loadUserByIdentifier(string $identifier): UserInterface
     {
-        $row = $this->accounts->findActiveGuardianByIdentifier($identifier);
+        $row = $this->accounts->findActiveLoginAccount($identifier);
         if ($row === null) {
             throw new UserNotFoundException();
         }
@@ -34,12 +34,24 @@ final class GuardianUserProvider implements UserProviderInterface
 
     public function refreshUser(UserInterface $user): UserInterface
     {
-        if (!$user instanceof GuardianUser) {
+        if (!$user instanceof GuardianUser && !$user instanceof StudentUser) {
             throw new UnsupportedUserException('Type de compte non pris en charge.');
         }
 
-        $row = $this->accounts->findActiveGuardianById($user->getId());
+        $row = $this->accounts->findActiveLoginAccountById($user->getId());
         if ($row === null) {
+            throw new UserNotFoundException();
+        }
+
+        // Empêcher de transformer un compte parent en compte élève, ou
+        // de rattacher un compte élève à un autre enfant en conservant
+        // une ancienne session valide.
+        if ($user instanceof GuardianUser && $row['role'] !== 'guardian') {
+            throw new UserNotFoundException();
+        }
+        if ($user instanceof StudentUser
+            && ($row['role'] !== 'learner'
+                || (int) $row['learner_id'] !== $user->getLearnerId())) {
             throw new UserNotFoundException();
         }
 
@@ -48,16 +60,32 @@ final class GuardianUserProvider implements UserProviderInterface
 
     public function supportsClass(string $class): bool
     {
-        return $class === GuardianUser::class || is_subclass_of($class, GuardianUser::class);
+        return $class === GuardianUser::class || $class === StudentUser::class
+            || is_subclass_of($class, GuardianUser::class)
+            || is_subclass_of($class, StudentUser::class);
     }
 
     /** @param array<string,mixed> $row */
-    private function hydrate(array $row): GuardianUser
+    private function hydrate(array $row): UserInterface
     {
-        return new GuardianUser(
-            (int) $row['id'],
-            (string) $row['login'],
-            (string) $row['password_hash'],
-        );
+        if ($row['role'] === 'guardian') {
+            return new GuardianUser(
+                (int) $row['id'],
+                (string) $row['login'],
+                (string) $row['password_hash'],
+            );
+        }
+
+        if ($row['role'] === 'learner'
+            && $row['learner_id'] !== null && (int) $row['learner_id'] > 0) {
+            return new StudentUser(
+                (int) $row['id'],
+                (string) $row['login'],
+                (string) $row['password_hash'],
+                (int) $row['learner_id'],
+            );
+        }
+
+        throw new UserNotFoundException();
     }
 }

@@ -20,8 +20,17 @@ final class ActiveLearnerContext
     }
 
     /** @return array<string,mixed>|null */
-    public function resolve(Request $request, ?GuardianUser $guardian): ?array
+    public function resolve(Request $request, GuardianUser|StudentUser|null $user): ?array
     {
+        // La session de l'élève ne permet pas de choisir arbitrairement un
+        // autre profil. Son compte lié fait foi à chaque requête.
+        if ($user instanceof StudentUser) {
+            $learner = $this->learners->findForAccount($user->getId());
+
+            return $learner !== null && (int) $learner['id'] === $user->getLearnerId()
+                ? $learner : null;
+        }
+
         if (!$request->hasPreviousSession() && !$request->hasSession()) {
             return null;
         }
@@ -29,7 +38,7 @@ final class ActiveLearnerContext
         $session = $request->getSession();
         $selected = $session->get(self::SESSION_KEY);
 
-        if (!is_int($selected) || $selected < 1 || $guardian === null) {
+        if (!is_int($selected) || $selected < 1 || !$user instanceof GuardianUser) {
             if ($selected !== null) {
                 $session->remove(self::SESSION_KEY);
             }
@@ -37,7 +46,7 @@ final class ActiveLearnerContext
             return null;
         }
 
-        $learner = $this->learners->findForGuardian($guardian->getId(), $selected);
+        $learner = $this->learners->findForGuardian($user->getId(), $selected);
         if ($learner === null) {
             $session->remove(self::SESSION_KEY);
         }

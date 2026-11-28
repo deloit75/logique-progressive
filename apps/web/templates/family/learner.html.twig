@@ -56,6 +56,50 @@
   </section>
 
   <section class="card">
+    <h2>🔐 Connexion autonome de l'élève</h2>
+    <p class="muted">L'enfant peut se connecter sans connaître le mot de passe du parent. Il
+      n'a accès qu'à ses propres exercices, résultats et badges. Aucun accès aux réglages de la famille.</p>
+    {% if studentAccount is null %}
+      <p class="muted">Aucun identifiant élève n'est encore créé.</p>
+    {% else %}
+      <p><strong>Identifiant :</strong> {{ studentAccount.login }}
+        · <strong>{{ studentAccount.enabled ? 'Compte actif' : 'Connexion suspendue' }}</strong></p>
+    {% endif %}
+    <form method="post" action="{{ path('app_student_credentials', {'learnerId': learner.id}) }}">
+      <input type="hidden" name="_csrf_token"
+        value="{{ csrf_token('student_credentials_' ~ learner.id) }}">
+      {% if studentAccount is null %}
+        <label for="student-login">Nouvel identifiant élève</label>
+        <input id="student-login" type="text" name="login" minlength="3" maxlength="40"
+          pattern="[a-zA-Z0-9][a-zA-Z0-9._-]{2,39}" autocomplete="off"
+          placeholder="ex. alex.6e" required>
+      {% else %}
+        <input type="hidden" name="login" value="{{ studentAccount.login }}">
+      {% endif %}
+      <label for="student-password">{{ studentAccount is null ? 'Mot de passe élève' : 'Nouveau mot de passe élève' }}</label>
+      <input id="student-password" type="password" name="password"
+        minlength="12" maxlength="1024" autocomplete="new-password" required>
+      <label for="student-confirm">Confirmer le mot de passe</label>
+      <input id="student-confirm" type="password" name="confirmation"
+        minlength="12" maxlength="1024" autocomplete="new-password" required>
+      <p class="muted">12 caractères minimum. Choisissez un mot de passe personnel
+        et ne réutilisez pas celui du parent. Il ne sera plus affiché après enregistrement.</p>
+      <button type="submit">{{ studentAccount is null ? 'Créer la connexion élève' : 'Remplacer le mot de passe et réactiver' }}</button>
+    </form>
+    {% if studentAccount is not null %}
+      <form method="post"
+        action="{{ path('app_student_account_status', {'learnerId': learner.id, 'operation': studentAccount.enabled ? 'suspendre' : 'reactiver'}) }}">
+        {% set operation = studentAccount.enabled ? 'suspendre' : 'reactiver' %}
+        <input type="hidden" name="_csrf_token"
+          value="{{ csrf_token('student_status_' ~ learner.id ~ '_' ~ operation) }}">
+        <button type="submit">{{ studentAccount.enabled ? 'Suspendre la connexion élève' : 'Réactiver la connexion élève' }}</button>
+      </form>
+    {% endif %}
+    <p class="muted"><a href="{{ path('app_login') }}">Page de connexion des élèves et des parents</a>.
+      Les résultats de l'enfant restent conservés même si son accès est suspendu.</p>
+  </section>
+
+  <section class="card">
     <h2>Modifier le profil</h2>
     <p class="muted">Changer la classe ne change pas les résultats déjà obtenus.</p>
     <form method="post" action="{{ path('app_family_learner_update', {'learnerId': learner.id}) }}">

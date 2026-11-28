@@ -17,6 +17,7 @@ security:
                 login_path: app_login
                 check_path: app_login
                 default_target_path: app_family
+                success_handler: App\Security\AccountLoginSuccessHandler
                 enable_csrf: true
                 post_only: true
             logout:
@@ -29,5 +30,6 @@ security:
 
     access_control:
         - { path: '^/famille(?:/|$)', roles: ROLE_PARENT }
+        - { path: '^/eleve(?:/|$)', roles: ROLE_ELEVE }
         # Aucune interface administrateur ne doit etre exposee sans MFA.
         - { path: '^/administration(?:/|$)', roles: ROLE_ADMIN }

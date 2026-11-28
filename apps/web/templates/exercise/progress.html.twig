@@ -28,8 +28,9 @@
   {% if activeLearner is not null %}
     <p class="recommend" role="status">🎒 Progression durable de
       <strong>{{ activeLearner.display_name }}</strong>
-      · <a href="{{ path('app_family_learner', {'learnerId': activeLearner.id}) }}">Voir ses badges et son historique</a>
-      · <a href="{{ path('app_family') }}">Changer d'élève</a></p>
+      · <a href="{{ path(studentMode ? 'app_student_dashboard' : 'app_family_learner',
+          studentMode ? {} : {'learnerId': activeLearner.id}) }}">Voir les badges et l’historique</a>
+      {% if not studentMode %}· <a href="{{ path('app_family') }}">Changer d’élève</a>{% endif %}</p>
   {% else %}
     <p class="recommend">Mode découverte : résultats limités à cette session.
       <a href="{{ path('app_family') }}">Sélectionner un élève</a>.</p>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Security\GuardianUser;
+use App\Security\StudentUser;
 use LogicException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,6 +19,9 @@ final class SecurityController extends AbstractController
     {
         if ($this->getUser() instanceof GuardianUser) {
             return $this->redirectToRoute('app_family');
+        }
+        if ($this->getUser() instanceof StudentUser) {
+            return $this->redirectToRoute('app_student_dashboard');
         }
 
         return $this->render('security/login.html.twig', [

@@ -46,6 +46,7 @@ jobs:
           php tests/family_smoke.php
           php tests/invitations_smoke.php
           php tests/learner_context_smoke.php
+          php tests/student_accounts_smoke.php
       - name: Configuration Symfony et routes privees
         working-directory: apps/web
         env:
@@ -57,7 +58,7 @@ jobs:
           # Fichier local vide pour le runtime Symfony ; aucun secret dans Git.
           touch .env
           php bin/console lint:yaml config/packages/security.yaml config/packages/framework.yaml
-          php bin/console lint:twig templates/family/index.html.twig templates/family/learner.html.twig templates/security/invitation.html.twig templates/security/invitation_done.html.twig templates/exercise/atelier.html.twig templates/exercise/catalog.html.twig templates/exercise/progress.html.twig
+          php bin/console lint:twig templates/family/index.html.twig templates/family/learner.html.twig templates/security/invitation.html.twig templates/security/invitation_done.html.twig templates/exercise/atelier.html.twig templates/exercise/catalog.html.twig templates/exercise/progress.html.twig templates/student/dashboard.html.twig
           php bin/console debug:router app_login
           php bin/console debug:router app_family
           php bin/console debug:router app_family_learner_create
@@ -65,6 +66,9 @@ jobs:
           php bin/console debug:router app_family_learner_update
           php bin/console debug:router app_family_learner_activate
           php bin/console debug:router app_family_learner_stop
+          php bin/console debug:router app_student_dashboard
+          php bin/console debug:router app_student_credentials
+          php bin/console debug:router app_student_account_status
           php bin/console debug:router app_family_invite_create
           php bin/console debug:router app_family_invite_approve
           php bin/console debug:router app_invitation_registration
@@ -110,6 +114,11 @@ jobs:
           code=$(curl --silent --max-time 5 -X POST -o /dev/null -w '%{http_code}' http://127.0.0.1:8098/famille/eleves/123/travailler)
           if [ "$code" != 302 ]; then
             echo "La sélection d'un élève doit être inaccessible aux visiteurs anonymes, code: $code"
+            exit 1
+          fi
+          code=$(curl --silent --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8098/eleve)
+          if [ "$code" != 302 ]; then
+            echo "La route élève doit être inaccessible aux visiteurs anonymes, code: $code"
             exit 1
           fi
           echo "OK : connexion HTTP, CSRF, creation, consultation et selection eleve protegees."
@@ -170,8 +179,46 @@ jobs:
       - name: Eleves supervises, exercices et badges persistants
         working-directory: apps/web
         run: php tests/learner_persistence_integration.php
+      - name: Test du compte autonome enfant, isolation et révocation
+        working-directory: apps/web
+        run: php tests/student_accounts_integration.php
       - name: Regressions comptes et stockage sur schema 002
         working-directory: apps/web
         run: |
           php bin/console app:accounts:verify --transaction-test --no-ansi
           php bin/console app:db:verify-storage --transaction-test --no-ansi
+      - name: Prepararer un compte fictif pour les tests HTTP
+        working-directory: apps/web
+        run: php tests/student_http_fixture.php
+      - name: Connexion HTTP réelle de l’élève et interdiction de l’espace parents
+        working-directory: apps/web
+        run: |
+          set -Eeuo pipefail
+          php -S 127.0.0.1:8099 -t public public/index.php >/tmp/eleve-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+
+          for i in 1 2 3 4 5; do
+            code=$(curl -s --max-time 5 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt -o /tmp/eleve-login.html -w '%{http_code}' http://127.0.0.1:8099/connexion || true)
+            if [ "$code" = 200 ]; then break; fi
+            sleep 1
+          done
+          test "$code" = 200 || { cat /tmp/eleve-http.log; exit 1; }
+          csrf=$(sed -n 's/.*name="_csrf_token" value="\([^"]*\)".*/\1/p' /tmp/eleve-login.html | head -n 1)
+          test -n "$csrf"
+
+          code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -D /tmp/eleve-headers.txt -o /tmp/eleve-post.html -w '%{http_code}'             --data-urlencode "_username=ci-eleve-http"             --data-urlencode "_password=Ci-only-passphrase-2026!"             --data-urlencode "_csrf_token=$csrf"             http://127.0.0.1:8099/connexion)
+          test "$code" = 302 || { cat /tmp/eleve-http.log; exit 1; }
+          grep -Eiq '^location: /eleve\r? /tmp/eleve-headers.txt
+
+          code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /tmp/eleve-dashboard.html -w '%{http_code}' http://127.0.0.1:8099/eleve)
+          test "$code" = 200 || { cat /tmp/eleve-http.log; exit 1; }
+          grep -q 'Mon espace' /tmp/eleve-dashboard.html || grep -q 'Bonjour ' /tmp/eleve-dashboard.html
+
+          code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /dev/null -w '%{http_code}' http://127.0.0.1:8099/famille)
+          test "$code" = 403
+
+          code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /tmp/eleve-exercices.html -w '%{http_code}' http://127.0.0.1:8099/exercices)
+          test "$code" = 200
+          grep -q 'Profil sélectionné' /tmp/eleve-exercices.html
+          echo "OK : connexion enfant réelle, accès à ses exercices et refus HTTP 403 de la famille."

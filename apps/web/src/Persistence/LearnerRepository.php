@@ -63,6 +63,25 @@ final class LearnerRepository
         return is_array($row) ? $row : null;
     }
 
+    /** Un compte élève authentifié est rattaché à un seul profil. */
+    public function findForAccount(int $accountId): ?array
+    {
+        if ($accountId < 1) {
+            return null;
+        }
+
+        $statement = $this->database->connect()->prepare(
+            "SELECT l.id, l.display_name, l.grade_level
+             FROM lp_learner l
+             JOIN lp_account a ON a.id = l.linked_account_id
+             WHERE a.id = :account_id AND a.role = 'learner' AND a.enabled = 1"
+        );
+        $statement->execute(['account_id' => $accountId]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($row) ? $row : null;
+    }
+
     /** Uniquement les profils accessibles au responsable connecte. */
     public function findForGuardian(int $guardianAccountId, int $learnerId): ?array
     {

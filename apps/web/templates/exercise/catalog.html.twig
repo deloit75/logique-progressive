@@ -43,7 +43,7 @@
       <strong>🎒 Profil sélectionné : {{ activeLearner.display_name }}</strong>
       — classe {{ activeLearner.grade_level }}.
       Les résultats sont enregistrés durablement dans son profil.
-      <a href="{{ path('app_family') }}">Changer d'élève</a>.
+      <a href="{{ path(studentMode ? 'app_student_dashboard' : 'app_family') }}">{{ studentMode ? 'Mon espace élève' : 'Changer d’élève' }}</a>.
     </section>
   {% else %}
     <section class="recommend">
