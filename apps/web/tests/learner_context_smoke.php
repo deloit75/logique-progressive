@@ -50,7 +50,7 @@ $expected = [
         "isCsrfTokenValid(",
     ],
     'family' => [
-        "'activate_learner_'.$learnerId",
+        "'activate_learner_'.\$learnerId",
         "'stop_learner'",
         '$activeLearner->select($request, $user, $learnerId)',
         'methods: [\'POST\']',
