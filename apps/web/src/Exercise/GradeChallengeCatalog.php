@@ -128,11 +128,11 @@ final class GradeChallengeCatalog
         $step = $tier - 1;
 
         return [
-            'a' => random_int(2, 4) + min(9, $rank) * 2 + $step,
-            'b' => random_int(2, 5) + intdiv($rank, 2) + $step,
-            'c' => random_int(2, 4) + intdiv($rank, 3) + $step,
-            'd' => random_int(2, 4) + $step,
-            'v' => random_int(0, 3),
+            'alpha' => random_int(2, 4) + min(9, $rank) * 2 + $step,
+            'beta' => random_int(2, 5) + intdiv($rank, 2) + $step,
+            'gamma' => random_int(2, 4) + intdiv($rank, 3) + $step,
+            'delta' => random_int(2, 4) + $step,
+            'variant' => random_int(0, 3),
             'tier' => $tier,
         ];
     }
@@ -147,18 +147,18 @@ final class GradeChallengeCatalog
         if ($info === null) {
             throw new InvalidArgumentException('Défi scolaire inconnu.');
         }
-        foreach (['a','b','c','d','v','tier'] as $name) {
+        foreach (['alpha','beta','gamma','delta','variant','tier'] as $name) {
             if (!isset($params[$name]) || !is_int($params[$name])
                 || $params[$name] < 0 || $params[$name] > 100) {
                 throw new InvalidArgumentException('Paramètres du défi invalides.');
             }
         }
         $rank = $info['index'];
-        $a = $params['a'];
-        $b = $params['b'];
-        $c = $params['c'];
-        $d = $params['d'];
-        $v = $params['v'];
+        $a = $params['alpha'];
+        $b = $params['beta'];
+        $c = $params['gamma'];
+        $d = $params['delta'];
+        $v = $params['variant'];
         $parts = [
             'suite', 'code', 'enquete',
             'marche', 'partage', 'equation',
