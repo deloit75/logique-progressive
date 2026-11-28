@@ -184,7 +184,7 @@ final class InvitationRepository
             // L'adresse est celle de l'invitation ; le destinataire ne peut pas
             // changer de cible pour creer un compte avec une autre adresse.
             $candidateId = $this->accounts->createGuardian(
-                $login, (string) $invitation['invitee_email'], $password,
+                $login, (string) $invitation['invitee_email'], $password, false,
             );
 
             $shared = $invitation['join_mode'] === 'shared';

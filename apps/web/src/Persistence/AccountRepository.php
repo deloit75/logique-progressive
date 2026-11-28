@@ -37,8 +37,12 @@ final class AccountRepository
     /**
      * @throws InvalidArgumentException pour une saisie invalide
      */
-    public function createGuardian(string $login, string $email, string $password): int
-    {
+    public function createGuardian(
+        string $login,
+        string $email,
+        string $password,
+        bool $independentFamily = true,
+    ): int {
         $login = $this->normaliseLogin($login);
         $email = strtolower(trim($email));
         if ($email === '' || strlen($email) > 190 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
@@ -47,17 +51,54 @@ final class AccountRepository
 
         $hash = $this->hashPassword($password);
 
-        $stmt = $this->database->connect()->prepare(
-            "INSERT INTO lp_account (login, email, password_hash, role)
-             VALUES (:login, :email, :password_hash, 'guardian')"
-        );
-        $stmt->execute([
-            'login' => $login,
-            'email' => $email,
-            'password_hash' => $hash,
-        ]);
+        $db = $this->database->connect();
+        $ownTransaction = !$db->inTransaction();
+        if ($ownTransaction) {
+            $db->beginTransaction();
+        }
 
-        return (int) $this->database->connect()->lastInsertId();
+        try {
+            $stmt = $db->prepare(
+                "INSERT INTO lp_account (login, email, password_hash, role)
+                 VALUES (:login, :email, :password_hash, 'guardian')"
+            );
+            $stmt->execute([
+                'login' => $login,
+                'email' => $email,
+                'password_hash' => $hash,
+            ]);
+            $accountId = (int) $db->lastInsertId();
+
+            // Après la migration 002, les responsables créés par la commande
+            // CLI et les tests ont leur propre foyer, sans enfant associé.
+            // Une invitation vers un foyer partagé demande independentFamily=false :
+            // son rattachement n'a lieu qu'à l'approbation du parrain.
+            if ($independentFamily && $this->families->isReady()) {
+                $family = $db->prepare(
+                    'INSERT INTO lp_family (created_by_account_id) VALUES (:id)'
+                );
+                $family->execute(['id' => $accountId]);
+                $familyId = (int) $db->lastInsertId();
+
+                $member = $db->prepare(
+                    'INSERT INTO lp_family_member (family_id, account_id)
+                     VALUES (:family, :account)'
+                );
+                $member->execute(['family' => $familyId, 'account' => $accountId]);
+            }
+
+            if ($ownTransaction) {
+                $db->commit();
+            }
+
+            return $accountId;
+        } catch (Throwable $exception) {
+            if ($ownTransaction && $db->inTransaction()) {
+                $db->rollBack();
+            }
+
+            throw $exception;
+        }
     }
 
     /**

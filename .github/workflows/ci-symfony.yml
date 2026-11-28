@@ -170,3 +170,8 @@ jobs:
       - name: Eleves supervises, exercices et badges persistants
         working-directory: apps/web
         run: php tests/learner_persistence_integration.php
+      - name: Regressions comptes et stockage sur schema 002
+        working-directory: apps/web
+        run: |
+          php bin/console app:accounts:verify --transaction-test --no-ansi
+          php bin/console app:db:verify-storage --transaction-test --no-ansi
