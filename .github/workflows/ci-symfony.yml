@@ -57,3 +57,32 @@ jobs:
           php bin/console debug:router app_login
           php bin/console debug:router app_family
           php bin/console debug:router app_logout
+      - name: Verifier le formulaire HTTP et la protection anonyme
+        working-directory: apps/web
+        env:
+          APP_ENV: test
+          APP_DEBUG: '0'
+          APP_SECRET: ci-placeholder-do-not-use-for-production
+          DEFAULT_URI: https://example.invalid
+        run: |
+          php -S 127.0.0.1:8098 -t public public/index.php >/tmp/logique-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          code=000
+          for i in 1 2 3 4 5; do
+            code=$(curl --silent --max-time 5 -o /tmp/logique-login.html -w '%{http_code}' http://127.0.0.1:8098/connexion || true)
+            if [ "$code" = 200 ]; then break; fi
+            sleep 1
+          done
+          if [ "$code" != 200 ]; then
+            cat /tmp/logique-http.log
+            exit 1
+          fi
+          grep -q 'name="_csrf_token"' /tmp/logique-login.html
+          code=$(curl --silent --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8098/famille)
+          if [ "$code" != 302 ]; then
+            cat /tmp/logique-http.log
+            echo "La route famille doit rediriger les visiteurs anonymes, code: $code"
+            exit 1
+          fi
+          echo "OK : connexion HTTP, CSRF et espace famille protege."
