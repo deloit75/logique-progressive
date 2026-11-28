@@ -39,6 +39,7 @@ jobs:
         run: |
           php tests/exercises_smoke.php
           php tests/grade_catalog_smoke.php
+          php tests/daily_path_smoke.php
           php tests/progression_smoke.php
           php tests/badges_smoke.php
           php tests/school_badges_smoke.php
@@ -69,6 +70,8 @@ jobs:
           php bin/console debug:router app_family_learner_activate
           php bin/console debug:router app_family_learner_stop
           php bin/console debug:router app_student_dashboard
+          php bin/console debug:router exercise_daily
+          php bin/console debug:router exercise_history
           php bin/console debug:router app_student_credentials
           php bin/console debug:router app_student_account_status
           php bin/console debug:router app_family_invite_create
@@ -112,6 +115,14 @@ jobs:
           test "$code" = 200
           grep -q 'volume' /tmp/logique-play.html
           grep -q 'site-header' /tmp/logique-home.html
+          code=$(curl --silent --max-time 10 -o /tmp/logique-daily.html -w '%{http_code}' http://127.0.0.1:8098/parcours)
+          test "$code" = 200
+          grep -q 'Mon parcours du jour' /tmp/logique-daily.html
+          grep -q 'Mode découverte' /tmp/logique-daily.html
+          code=$(curl --silent --max-time 10 -o /tmp/logique-history.html -w '%{http_code}' http://127.0.0.1:8098/historique)
+          test "$code" = 200
+          grep -q 'Mode' /tmp/logique-history.html || grep -q 'profil' /tmp/logique-history.html
+          test -s public/assets/path.css
           test -s public/assets/brand.css
           test -s public/assets/logique-mark.svg
           code=$(curl --silent --max-time 5 -o /tmp/logique-badges.html -w '%{http_code}' 'http://127.0.0.1:8098/badges?niveau=CM2')
@@ -201,6 +212,9 @@ jobs:
       - name: Eleves supervises, exercices et badges persistants
         working-directory: apps/web
         run: php tests/learner_persistence_integration.php
+      - name: Parcours quotidien et statistiques MariaDB (sans conserver de données)
+        working-directory: apps/web
+        run: php tests/learning_insights_integration.php
       - name: Test du compte autonome enfant, isolation et révocation
         working-directory: apps/web
         run: php tests/student_accounts_integration.php
@@ -243,4 +257,11 @@ jobs:
           code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /tmp/eleve-exercices.html -w '%{http_code}' http://127.0.0.1:8099/exercices)
           test "$code" = 200
           grep -q 'Profil sélectionné' /tmp/eleve-exercices.html
+          code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /tmp/eleve-parcours.html -w '%{http_code}' http://127.0.0.1:8099/parcours)
+          test "$code" = 200
+          grep -q 'Mes quatre missions' /tmp/eleve-parcours.html
+          grep -q 'ci-' /tmp/eleve-parcours.html || grep -q '🎒' /tmp/eleve-parcours.html
+          code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /tmp/eleve-history.html -w '%{http_code}' http://127.0.0.1:8099/historique)
+          test "$code" = 200
+          grep -q 'Historique' /tmp/eleve-history.html
           echo "OK : connexion enfant réelle, accès à ses exercices et refus HTTP 403 de la famille."

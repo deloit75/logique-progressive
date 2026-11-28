@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#1E2E5A">
   <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+  <link rel="stylesheet" href="/assets/path.css?v=20261128">
 </head>
 <body>
 {% include 'components/_site_header.html.twig' %}
@@ -32,6 +33,11 @@
       <a href="{{ path('app_family') }}">Sélectionner un profil élève</a>.
     </section>
   {% endif %}
+  <section class="recommend">
+    <strong>🧭 Besoin d'une idée ?</strong>
+    <a href="{{ path('exercise_daily') }}">Mon parcours du jour</a> propose quatre
+    activités différentes, adaptées au niveau et aux essais précédents.
+  </section>
   <p class="muted"><a href="{{ path('exercise_badges') }}">🏅 Découvrir les badges de réussite</a></p>
   <section class="progress" aria-label="Progression provisoire">
     <strong>Mon parcours :</strong>
@@ -71,6 +77,12 @@
         <span class="symbol" aria-hidden="true">{{ exercise.icon }}</span>
         <div><span class="tag">{{ exercise.level }} · {{ exercise.duration }} min</span></div>
         <h2>{{ exercise.title }}</h2>
+        {% if activeLearner is not null %}
+          {% set model = modelStates[slug]|default(null) %}
+          {% if model is not null %}
+            <span class="challenge-state" data-state="{{ model.state }}">{{ model.label }}</span>
+          {% endif %}
+        {% endif %}
         <p>{{ exercise.subject }} — {{ exercise.skill }}</p>
         <span class="cta">Commencer →</span>
       </a>

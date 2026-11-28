@@ -10,6 +10,7 @@
     <nav class="site-nav" aria-label="Navigation principale">
       <a href="{{ path('app_home') }}" {% if current == 'app_home' %}aria-current="page"{% endif %}>Accueil</a>
       <a href="{{ path('exercise_catalog') }}" {% if current in ['exercise_catalog','exercise_play','exercise_crystals'] %}aria-current="page"{% endif %}>Exercices</a>
+      <a href="{{ path('exercise_daily') }}" {% if current == 'exercise_daily' %}aria-current="page"{% endif %}>Parcours du jour</a>
       <a href="{{ path('exercise_badges') }}" {% if current == 'exercise_badges' %}aria-current="page"{% endif %}>Badges</a>
       <a href="{{ path('exercise_progress') }}" {% if current == 'exercise_progress' %}aria-current="page"{% endif %}>Progression</a>
     </nav>

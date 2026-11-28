@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1E2E5A">
+  <title>Mon parcours du jour — Logique Progressive</title>
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+</head>
+<body>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-daily">
+  <nav aria-label="Retour"><a href="{{ path('exercise_catalog') }}">← Catalogue des exercices</a></nav>
+  <div class="page-heading">
+    <p class="eyebrow">Une nouvelle aventure chaque jour</p>
+    <h1>🧭 Mon parcours du jour</h1>
+    <p class="muted">Quatre idées, quatre spécialités : déduire, calculer, observer et explorer.
+      Tu peux les faire dans l'ordre que tu veux, sans obligation de terminer aujourd'hui.
+      Demain, la proposition sera renouvelée.</p>
+  </div>
+
+  {% if learner is not null %}
+    <section class="progress" role="status">
+      <strong>🎒 {{ learner.display_name }} · {{ plan.grade }}</strong>
+      — tes réussites sont comptabilisées dans ton profil.
+      <a href="{{ path('exercise_history') }}">Voir mon historique</a>
+    </section>
+  {% else %}
+    <section class="recommend">
+      <strong>Mode découverte :</strong> les propositions sont renouvelées, mais leur achèvement
+      n'est pas mémorisé sans profil élève.
+      <a href="{{ path('app_family') }}">Choisir un profil</a>.
+    </section>
+    <nav class="levels" aria-label="Changer le niveau de découverte">
+      {% for grade in gradeLevels %}
+        <a class="level" href="{{ path('exercise_daily', {'niveau': grade}) }}"
+          {% if grade == plan.grade %}aria-current="page"{% endif %}>{{ grade }}</a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+
+  <section class="card daily-overview" aria-label="Avancement du jour">
+    <div class="section-title">
+      <h2>Mes quatre missions</h2>
+      <span class="pill">{{ plan.done }}/{{ plan.total }} travaillées aujourd'hui</span>
+    </div>
+    {% if learner is not null %}
+      <div class="progress-track" role="progressbar" aria-label="Missions travaillées"
+        aria-valuemin="0" aria-valuemax="{{ plan.total }}" aria-valuenow="{{ plan.done }}">
+        <span style="width:{{ (plan.done / plan.total * 100)|round }}%"></span>
+      </div>
+    {% endif %}
+    <p class="muted small">{{ plan.date|date('d/m/Y') }}.
+      Les missions sont des suggestions adaptées aux exercices déjà réalisés.
+      Aucune série de jours consécutifs n'est imposée.</p>
+  </section>
+
+  <section class="daily-grid" aria-label="Missions du jour">
+    {% for item in plan.slots %}
+      <article class="card daily-mission {{ item.done ? 'daily-mission--done' : '' }}">
+        <div class="section-title">
+          <span class="daily-mission__subject">{{ item.group_icon }} {{ item.label }}</span>
+          <span class="{{ item.done ? 'pill' : 'tag' }}">{{ item.done ? '✓ Travaillé' : item.reason }}</span>
+        </div>
+        <p class="muted small">{{ item.duration }} min environ · palier {{ item.tier }}/3</p>
+        <h2>{{ item.icon }} {{ item.title }}</h2>
+        {% if item.done %}
+          <p class="muted">Cette spécialité a déjà été travaillée aujourd'hui. Tu peux
+            la refaire ou découvrir une autre mission.</p>
+          <a class="button button--secondary" href="{{ path('exercise_play', {'slug': item.slug}) }}">
+            Refaire ce défi
+          </a>
+        {% else %}
+          <p class="muted">{{ item.reason == 'À consolider'
+            ? 'Une nouvelle situation pour reprendre calmement cette compétence.'
+            : 'Observe, réfléchis et découvre la correction après ta réponse.' }}</p>
+          <a class="button" href="{{ path('exercise_play', {'slug': item.slug}) }}">
+            Commencer cette mission
+          </a>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </section>
+
+  {% if learner is not null and plan.done == plan.total %}
+    <section class="notice" role="status">
+      <strong>Bravo, les quatre spécialités ont été travaillées aujourd’hui !</strong>
+      Tu peux explorer le catalogue librement ou revenir demain pour de nouvelles idées.
+    </section>
+  {% elseif plan.next is not null %}
+    <p class="daily-next">
+      <a class="button" href="{{ path('exercise_play', {'slug': plan.next.slug}) }}">
+        ▶ Ma prochaine mission : {{ plan.next.title }}
+      </a>
+    </p>
+  {% endif %}
+
+  <p class="muted">Un résultat faible ne te fait pas perdre de badge :
+    il aide simplement à proposer une autre occasion de t'entraîner.
+    <a href="{{ path('exercise_catalog') }}">Explorer librement les 12 défis de ma classe</a>.</p>
+</main>
+{% include 'components/_site_footer.html.twig' %}
+</body>
+</html>

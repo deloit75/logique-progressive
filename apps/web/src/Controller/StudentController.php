@@ -8,6 +8,7 @@ use App\Achievement\BadgeRepository;
 use App\Achievement\SchoolBadgeRepository;
 use App\Persistence\AttemptRepository;
 use App\Persistence\LearnerRepository;
+use App\Persistence\LearningInsightsRepository;
 use App\Security\StudentUser;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,6 +24,7 @@ final class StudentController extends AbstractController
         AttemptRepository $attempts,
         BadgeRepository $badges,
         SchoolBadgeRepository $schoolBadges,
+        LearningInsightsRepository $insights,
     ): Response {
         $user = $this->getUser();
         if (!$user instanceof StudentUser) {
@@ -38,6 +40,7 @@ final class StudentController extends AbstractController
         $response = $this->render('student/dashboard.html.twig', [
             'learner' => $profile,
             'progress' => $attempts->progressForLearner($id),
+            'learningInsights' => $insights->forLearner($id),
             'history' => $attempts->recentForLearner($id, 10),
             'badges' => $badges->forLearner($id),
             'schoolCollections' => $schoolBadges->collectionsForLearner(

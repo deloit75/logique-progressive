@@ -8,6 +8,7 @@ use App\Exercise\ExerciseLibrary;
 use App\Exercise\GradeChallengeCatalog;
 use App\Exercise\ExerciseGradeResolver;
 use App\Persistence\AttemptRepository;
+use App\Persistence\LearningInsightsRepository;
 use App\Security\ActiveLearnerContext;
 use App\Security\GuardianUser;
 use App\Security\StudentUser;
@@ -30,6 +31,7 @@ final class ExerciseController extends AbstractController
         ProgressTracker $progress,
         ActiveLearnerContext $activeLearner,
         AttemptRepository $attempts,
+        LearningInsightsRepository $insights,
     ): Response {
         $learner = $activeLearner->resolve($request, $this->practitioner());
         $grades = GradeChallengeCatalog::GRADES;
@@ -48,9 +50,46 @@ final class ExerciseController extends AbstractController
         $state = $learner !== null ? $attempts->stateForLearner((int) $learner['id'])
             : (is_array($stored) ? $stored : []);
         $suggestedSlug = $progress->recommend($state, $exercises);
+        $modelStates = [];
+        if ($learner !== null) {
+            $snapshot = $insights->forLearner((int) $learner['id']);
+            $gradeFilter = null;
+            foreach ($grades as $grade) {
+                if (strtolower($grade) === $level) {
+                    $gradeFilter = $grade;
+                    break;
+                }
+            }
+
+            foreach ($exercises as $slug => $_metadata) {
+                $statistics = $snapshot['models'][$slug] ?? [];
+                $count = 0;
+                $successes = 0;
+                $lastStars = null;
+                $latestAt = '';
+                foreach ($statistics as $grade => $stat) {
+                    if ($gradeFilter !== null && $grade !== '' && $grade !== $gradeFilter) {
+                        continue;
+                    }
+                    $count += (int) $stat['attempts'];
+                    $successes += (int) $stat['successes'];
+                    if ($stat['latest_stars'] !== null && (string) $stat['last_at'] >= $latestAt) {
+                        $lastStars = (int) $stat['latest_stars'];
+                        $latestAt = (string) $stat['last_at'];
+                    }
+                }
+                $review = $count >= 2 && $lastStars !== null && $lastStars <= 3;
+                $modelStates[$slug] = [
+                    'state' => $count === 0 ? 'new' : ($review ? 'review' : ($successes > 0 ? 'success' : 'tried')),
+                    'label' => $count === 0 ? 'Nouveau'
+                        : ($review ? 'À consolider' : ($successes > 0 ? 'Déjà réussi' : 'Déjà essayé')),
+                ];
+            }
+        }
 
         return $this->render('exercise/catalog.html.twig', [
             'exercises' => $exercises,
+            'modelStates' => $modelStates,
             'selectedLevel' => $level,
             'gradeLevels' => $grades,
             'visibleCount' => count($exercises),

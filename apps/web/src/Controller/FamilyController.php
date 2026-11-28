@@ -11,6 +11,7 @@ use App\Persistence\FamilyRepository;
 use App\Persistence\InvitationRepository;
 use App\Persistence\AttemptRepository;
 use App\Persistence\LearnerRepository;
+use App\Persistence\LearningInsightsRepository;
 use App\Persistence\StudentAccountRepository;
 use App\Security\GuardianUser;
 use App\Security\ActiveLearnerContext;
@@ -92,6 +93,7 @@ final class FamilyController extends AbstractController
         BadgeRepository $badges,
         SchoolBadgeRepository $schoolBadges,
         StudentAccountRepository $studentAccounts,
+        LearningInsightsRepository $insights,
     ): Response {
         $user = $this->guardian();
         $learner = $learners->findForGuardian($user->getId(), $learnerId);
@@ -104,6 +106,7 @@ final class FamilyController extends AbstractController
             'learner' => $learner,
             'grades' => AccountRepository::gradeLevels(),
             'studentAccount' => $studentAccounts->status($user->getId(), $learnerId),
+            'learningInsights' => $insights->forLearner($learnerId),
             'history' => $attempts->recentForLearner($learnerId, 20),
             'progress' => $attempts->progressForLearner($learnerId),
             'badges' => $badges->forLearner($learnerId),

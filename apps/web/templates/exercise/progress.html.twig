@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#1E2E5A">
   <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+  <link rel="stylesheet" href="/assets/path.css?v=20261128">
 </head>
 <body>
 {% include 'components/_site_header.html.twig' %}
@@ -14,6 +15,8 @@
   <nav><a href="{{ path('exercise_catalog') }}">← Catalogue des exercices</a></nav>
   <p class="eyebrow">Un pas de plus chaque jour</p>
   <h1>Ma progression</h1>
+  <p class="muted"><a href="{{ path('exercise_daily') }}">🧭 Parcours du jour</a>
+    · <a href="{{ path('exercise_history') }}">Historique de mes essais</a></p>
   {% if activeLearner is not null %}
     <p class="recommend" role="status">🎒 Progression durable de
       <strong>{{ activeLearner.display_name }}</strong>
