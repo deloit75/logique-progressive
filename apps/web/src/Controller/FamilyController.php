@@ -104,7 +104,9 @@ final class FamilyController extends AbstractController
             'history' => $attempts->recentForLearner($learnerId, 20),
             'progress' => $attempts->progressForLearner($learnerId),
             'badges' => $badges->forLearner($learnerId),
-            'schoolBadges' => $schoolBadges->forLearner($learnerId, (string) $learner['grade_level']),
+            'schoolBadgeCollections' => $schoolBadges->collectionsForLearner(
+                $learnerId, (string) $learner['grade_level'],
+            ),
         ]);
         $response->headers->set('Cache-Control', 'private, no-store');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');

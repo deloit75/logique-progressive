@@ -22,6 +22,31 @@ final class SchoolBadgeRepository
     ) {
     }
 
+    /**
+     * Conserver les collections des classes déjà pratiquées après passage
+     * à une classe supérieure. Le catalogue ne requiert aucune table de badges.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function collectionsForLearner(int $learnerId, string $currentGrade): array
+    {
+        if ($learnerId < 1 || !$this->program->validGrade($currentGrade)) {
+            throw new InvalidArgumentException('Élève ou niveau scolaire invalide.');
+        }
+
+        $grades = [];
+        foreach ($this->program->levels() as $item) {
+            if ($item['available'] || $item['grade'] === $currentGrade) {
+                $grades[] = $item['grade'];
+            }
+        }
+
+        return array_map(
+            fn (string $grade): array => $this->forLearner($learnerId, $grade),
+            $grades,
+        );
+    }
+
     /** @return array<string,mixed> */
     public function forLearner(int $learnerId, string $grade): array
     {

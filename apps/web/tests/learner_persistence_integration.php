@@ -146,6 +146,10 @@ try {
         'le badge CM2 Éclaireur doit être obtenu avec trois réussites');
     ensure($find($badge6e, 'raisonnement')['highest'] === 0,
         'un badge CM2 ne doit jamais devenir un badge 6e');
+    $collections = $schoolBadges->collectionsForLearner($learnerId, '6e');
+    ensure(count($collections) >= 2 && $collections[0]['grade'] === 'CM2'
+        && $find($collections[0], 'raisonnement')['highest'] === 1,
+        'le badge CM2 doit rester visible pour un enfant en 6e');
     $global = $specialties->forLearner($learnerId);
     ensure(count($global) === 4, 'les badges généraux doivent être accessibles');
 

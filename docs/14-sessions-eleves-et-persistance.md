@@ -21,7 +21,7 @@ Le niveau du défi est déduit des niveaux autorisés par le modèle, sans utili
 
 Les anciennes tentatives sans attribut signé `grade` restent valables pour la progression générale et les badges de spécialité, mais ne reçoivent pas de badge scolaire de façon rétroactive.
 
-Pour un élève de 6e qui réalise un modèle exclusivement CM2, le badge scolaire correspondant est CM2. Un modèle `CM2–6e` peut attribuer le badge 6e si la classe correspond. Pour des niveaux futurs non couverts par le catalogue, seul le niveau effectivement proposé par le modèle est comptabilisé.
+Les collections CM2 et 6e restent visibles simultanément sur la fiche élève, y compris après un changement de classe. Pour un élève de 6e qui réalise un modèle exclusivement CM2, le badge scolaire correspondant est CM2. Un modèle `CM2–6e` peut attribuer le badge 6e si la classe correspond. Pour des niveaux futurs non couverts par le catalogue, seul le niveau effectivement proposé par le modèle est comptabilisé.
 
 ## Données et limites
 

@@ -108,25 +108,29 @@
   </section>
 
   <section class="card">
-    <h2>Badges du niveau {{ learner.grade_level }}</h2>
-    <div class="grid">
-      {% for specialty in schoolBadges.specialties %}
-        <div class="badge">
-          <span class="symbol" aria-hidden="true">{{ specialty.icon }}</span>
-          <strong>{{ specialty.title }}</strong>
-          {% if specialty.available %}
-            <p class="muted">{{ specialty.highest }}/3 rangs obtenus au niveau {{ learner.grade_level }}</p>
-            {% for badge in specialty.badges %}
-              <p>{{ badge.earned ? '🏅' : '◯' }}
-                {{ badge.name }} {{ learner.grade_level }} :
-                {{ badge.earned ? 'obtenu' : badge.remainingSuccesses ~ ' réussite(s) à compléter' }}</p>
-            {% endfor %}
-          {% else %}
-            <p class="muted">Exercices du niveau {{ learner.grade_level }} encore en préparation.</p>
-          {% endif %}
-        </div>
-      {% endfor %}
-    </div>
+    <h2>Mes badges par niveau scolaire</h2>
+    <p class="muted">Les badges des classes précédentes restent visibles quand l'élève change de niveau.</p>
+    {% for collection in schoolBadgeCollections %}
+      <h3>{{ collection.grade }}{% if collection.grade == learner.grade_level %} · classe actuelle{% endif %}</h3>
+      <div class="grid">
+        {% for specialty in collection.specialties %}
+          <div class="badge">
+            <span class="symbol" aria-hidden="true">{{ specialty.icon }}</span>
+            <strong>{{ specialty.title }}</strong>
+            {% if specialty.available %}
+              <p class="muted">{{ specialty.highest }}/3 rangs obtenus au niveau {{ collection.grade }}</p>
+              {% for badge in specialty.badges %}
+                <p>{{ badge.earned ? '🏅' : '◯' }}
+                  {{ badge.name }} {{ collection.grade }} :
+                  {{ badge.earned ? 'obtenu' : badge.remainingSuccesses ~ ' réussite(s) à compléter' }}</p>
+              {% endfor %}
+            {% else %}
+              <p class="muted">Exercices de ce niveau encore en préparation.</p>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
   </section>
 
   <section class="card">
