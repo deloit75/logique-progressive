@@ -1,0 +1,56 @@
+name: Verification Symfony et authentification
+
+on:
+  push:
+    branches:
+      - feature/bootstrap-symfony
+    paths:
+      - apps/web/**
+      - .github/workflows/ci-symfony.yml
+  pull_request:
+    paths:
+      - apps/web/**
+      - .github/workflows/ci-symfony.yml
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          extensions: ctype, iconv, mbstring, intl, zip, sodium, pdo_mysql
+      - name: Valider les fichiers Composer
+        working-directory: apps/web
+        run: composer validate --strict --no-check-publish
+      - name: Installer les dependances verrouillees
+        working-directory: apps/web
+        run: composer install --no-interaction --no-progress --no-scripts --prefer-dist
+      - name: Syntaxe PHP
+        working-directory: apps/web
+        run: find src tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Tests des modeles et de securite sans base de donnees
+        working-directory: apps/web
+        run: |
+          php tests/exercises_smoke.php
+          php tests/progression_smoke.php
+          php tests/badges_smoke.php
+          php tests/school_badges_smoke.php
+          php tests/schema_smoke.php
+          php tests/security_smoke.php
+      - name: Configuration Symfony et routes privees
+        working-directory: apps/web
+        env:
+          APP_ENV: test
+          APP_DEBUG: '0'
+          APP_SECRET: ci-placeholder-do-not-use-for-production
+        run: |
+          php bin/console lint:yaml config/packages/security.yaml config/packages/framework.yaml
+          php bin/console debug:router app_login
+          php bin/console debug:router app_family
+          php bin/console debug:router app_logout
