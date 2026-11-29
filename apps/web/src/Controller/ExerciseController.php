@@ -35,14 +35,7 @@ final class ExerciseController extends AbstractController
     ): Response {
         $contextUnavailable = false;
         try {
-            $contextUnavailable = false;
-        try {
             $learner = $activeLearner->resolve($request, $this->practitioner());
-        } catch (Throwable $exception) {
-            error_log('[Logique Progressive] Consultation, résolution du profil : '.$exception->getMessage());
-            $contextUnavailable = true;
-            $learner = null;
-        }
         } catch (Throwable $exception) {
             error_log('[Logique Progressive] Consultation, résolution du profil : '.$exception->getMessage());
             $contextUnavailable = true;
@@ -145,7 +138,14 @@ final class ExerciseController extends AbstractController
         ActiveLearnerContext $activeLearner,
         AttemptRepository $attempts,
     ): Response {
-        $learner = $activeLearner->resolve($request, $this->practitioner());
+        $contextUnavailable = false;
+        try {
+            $learner = $activeLearner->resolve($request, $this->practitioner());
+        } catch (Throwable $exception) {
+            error_log('[Logique Progressive] Consultation, résolution du profil : '.$exception->getMessage());
+            $contextUnavailable = true;
+            $learner = null;
+        }
         $stored = $request->getSession()->get(ProgressTracker::SESSION_KEY, []);
         $progressUnavailable = $contextUnavailable;
         $state = is_array($stored) ? $stored : [];
