@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Inscription enregistrée — Logique Progressive</title>
+  <meta name="theme-color" content="#1E2E5A">
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+</head>
+<body>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-confirmation">
+  <div class="card">
+    <h1>Inscription enregistrée</h1>
+    {% for message in app.flashes('registration_result') %}
+      <p role="status">{{ message }}</p>
+    {% else %}
+      <p>L'inscription n'est plus en cours sur cette page.</p>
+    {% endfor %}
+    <p><a href="{{ path('app_login') }}">Accéder à la connexion</a></p>
+  </div>
+</main>
+{% include 'components/_site_footer.html.twig' %}
+</body>
+</html>

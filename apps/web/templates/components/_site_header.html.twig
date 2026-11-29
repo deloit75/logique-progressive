@@ -1,0 +1,36 @@
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand-lockup" href="{{ path('app_home') }}" aria-label="Logique Progressive, accueil">
+      <img class="brand-lockup__image" src="/assets/logique-mark.svg" width="49" height="49"
+        alt="" decoding="async">
+      <span class="brand-lockup__words"><span>Logique</span><span>Progressive</span></span>
+    </a>
+    {% set current = app.request.attributes.get('_route') %}
+    <nav class="site-nav" aria-label="Navigation principale">
+      <a href="{{ path('app_home') }}" {% if current == 'app_home' %}aria-current="page"{% endif %}>Accueil</a>
+      <a href="{{ path('exercise_catalog') }}" {% if current in ['exercise_catalog','exercise_play','exercise_crystals'] %}aria-current="page"{% endif %}>Exercices</a>
+      <a href="{{ path('exercise_daily') }}" {% if current == 'exercise_daily' %}aria-current="page"{% endif %}>Parcours du jour</a>
+      <a href="{{ path('exercise_badges') }}" {% if current == 'exercise_badges' %}aria-current="page"{% endif %}>Badges</a>
+      <a href="{{ path('exercise_progress') }}" {% if current == 'exercise_progress' %}aria-current="page"{% endif %}>Progression</a>
+    </nav>
+    <div class="site-header__actions">
+      {% if is_granted('ROLE_ELEVE') %}
+        <a class="site-header__account" href="{{ path('app_student_dashboard') }}"
+          {% if current == 'app_student_dashboard' %}aria-current="page"{% endif %}>Mon espace élève</a>
+      {% elseif is_granted('ROLE_PARENT') %}
+        <a class="site-header__account" href="{{ path('app_family') }}"
+          {% if current starts with 'app_family' %}aria-current="page"{% endif %}>Espace famille</a>
+      {% else %}
+        <a class="site-header__account" href="{{ path('app_login') }}"
+          {% if current == 'app_login' %}aria-current="page"{% endif %}>Connexion</a>
+      {% endif %}
+      {% if is_granted('ROLE_PARENT') or is_granted('ROLE_ELEVE') %}
+        <form method="post" action="{{ path('app_logout') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+          <button type="submit" class="button--small">Déconnexion</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+</header>

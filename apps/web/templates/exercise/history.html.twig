@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1E2E5A">
+  <title>Mon historique — Logique Progressive</title>
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+  <link rel="stylesheet" href="/assets/path.css?v=20261128">
+</head>
+<body>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-history">
+  <nav><a href="{{ path('exercise_daily') }}">← Parcours du jour</a></nav>
+  <div class="page-heading">
+    <p class="eyebrow">Mes essais font avancer mes idées</p>
+    <h1>📚 Mon historique</h1>
+    <p class="muted">Chaque correction compte pour apprendre. Les notes ne constituent
+      ni un classement, ni un examen scolaire.</p>
+  </div>
+
+  {% if learner is null %}
+    <section class="recommend">
+      <h2>Un profil permet de conserver ses essais</h2>
+      <p>En mode découverte, les résultats ne sont pas sauvegardés durablement.</p>
+      <p><a class="button" href="{{ path('app_family') }}">Choisir un élève</a></p>
+    </section>
+  {% else %}
+    <section class="progress">
+      <strong>🎒 Historique de {{ learner.display_name }}</strong>
+      · <a href="{{ path('exercise_daily') }}">Mes missions du jour</a>
+    </section>
+
+    <section class="card">
+      <h2>Ces 30 derniers jours</h2>
+      <div class="insights-stats">
+        <div><strong>{{ insights.last30 }}</strong><span>exercices corrigés</span></div>
+        <div><strong>{{ insights.unique30 }}</strong><span>défis différents</span></div>
+        <div><strong>{{ insights.successes30 }}</strong><span>résultats de 4 ou 5 étoiles</span></div>
+      </div>
+      <p class="muted">Les résultats de toutes les classes déjà pratiquées restent dans ton profil.
+        Les étoiles ne sont jamais retirées par le simple passage dans une autre classe.</p>
+    </section>
+
+    <section class="card">
+      <h2>Mes derniers essais</h2>
+      {% if insights.recent is empty %}
+        <p class="muted">Ton historique se remplira après ton premier exercice corrigé.</p>
+      {% else %}
+        <ol class="history-list">
+          {% for item in insights.recent %}
+            <li>
+              <span>
+                <strong>{{ item.title }}</strong>
+                <span class="muted small">{{ item.grade }} · palier {{ item.tier }}/3
+                  · {{ item.at|date('d/m/Y à H:i') }}</span>
+              </span>
+              <span>
+                <span class="pill">{{ item.stars }}/5 ★</span>
+                {% if item.stars <= 3 %}<span class="muted small">À consolider</span>{% endif %}
+              </span>
+              <a href="{{ path('exercise_play', {'slug': item.slug}) }}">Reprendre →</a>
+            </li>
+          {% endfor %}
+        </ol>
+      {% endif %}
+    </section>
+  {% endif %}
+</main>
+{% include 'components/_site_footer.html.twig' %}
+</body>
+</html>

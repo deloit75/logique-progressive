@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ma progression — Logique Progressive</title>
+  <meta name="theme-color" content="#1E2E5A">
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+  <link rel="stylesheet" href="/assets/path.css?v=20261128">
+</head>
+<body>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-progress">
+  <nav><a href="{{ path('exercise_catalog') }}">← Catalogue des exercices</a></nav>
+  <p class="eyebrow">Un pas de plus chaque jour</p>
+  <h1>Ma progression</h1>
+  <p class="muted"><a href="{{ path('exercise_daily') }}">🧭 Parcours du jour</a>
+    · <a href="{{ path('exercise_history') }}">Historique de mes essais</a></p>
+  {% if contextUnavailable %}
+    <section class="recommend" role="status"><strong>Profil temporairement inaccessible.</strong> Aucun résultat personnel ne peut être affiché. Aucune donnée n'a été remise à zéro.</section>
+  {% elseif activeLearner is not null %}
+    <p class="recommend" role="status">🎒 Progression durable de
+      <strong>{{ activeLearner.display_name }}</strong>
+      · <a href="{{ path(studentMode ? 'app_student_dashboard' : 'app_family_learner',
+          studentMode ? {} : {'learnerId': activeLearner.id}) }}">Voir les badges et l’historique</a>
+      {% if not studentMode %}· <a href="{{ path('app_family') }}">Changer d’élève</a>{% endif %}</p>
+  {% else %}
+    <p class="recommend">Mode découverte : résultats limités à cette session.
+      <a href="{{ path('app_family') }}">Sélectionner un élève</a>.</p>
+  {% endif %}
+  {% if progressUnavailable %}
+    <section class="recommend" role="status"><strong>Progression temporairement indisponible.</strong> Les résultats enregistrés ne peuvent pas être consultés actuellement. Aucune modification des données n'a été effectuée.</section>
+  {% endif %}
+  <p class="stat">{{ progressUnavailable ? '—' : progress.count }} {{ progress.count == 1 ? 'exercice comptabilisé' : 'exercices comptabilisés' }}</p>
+  <p class="muted">Ce tableau de bord suit quatre familles de compétences {{ activeLearner is not null ? 'enregistrées pour ce profil' : 'dans la session en cours' }}. Les paliers ne constituent pas une certification scolaire.</p>
+  <section class="grid" aria-label="Progression par compétence">
+    {% for group in progress.groups %}
+      <article class="card">
+        <h2>{{ group.label }}</h2>
+        <p><span class="stat">{{ group.count }}</span> {{ group.count == 1 ? 'essai' : 'essais' }}</p>
+        <p><strong>Palier {{ group.tier }}/3</strong></p>
+        <div class="progress-track" role="progressbar" aria-label="Palier de {{ group.label }}" aria-valuenow="{{ group.tier }}" aria-valuemin="0" aria-valuemax="3">
+          <span style="width:{{ (group.tier / 3 * 100)|round }}%"></span>
+        </div>
+        <p class="muted">Meilleur résultat : {{ group.count > 0 ? group.best ~ '/5 étoiles' : 'pas encore évalué' }}</p>
+      </article>
+    {% endfor %}
+  </section>
+  <p class="muted"><strong>Comment ça marche ?</strong> Trois réussites récentes d’au moins 4 étoiles peuvent faire monter d’un palier. Plusieurs difficultés rapprochées peuvent faire baisser d’un palier. Une seule erreur n’entraîne aucune sanction.</p>
+  <p class="muted">🏅 <a href="{{ path('exercise_badges') }}">Découvrir les badges à gagner par spécialité</a>.
+    Les minutes de loisirs sont comptabilisées séparément selon le barème de chaque élève.</p>
+  <p class="muted"><strong>Les aides diminuent avec la maîtrise :</strong> palier 1 = quatre questions guidées ; palier 2 = trois questions ; palier 3 = deux questions finales, sans demander les étapes intermédiaires. Le score reste sur 5 étoiles et la correction explique toujours le chemin complet.</p>
+  {% if not progressUnavailable and suggestedSlug is not null %}
+    <section class="recommend">
+      <strong>Prochain exercice suggéré :</strong> {{ suggested.title }}.
+      <p><a class="button" href="{{ path('exercise_play', {slug: suggestedSlug}) }}">Essayer ce défi</a></p>
+    </section>
+  {% endif %}
+  <p class="muted">{{ activeLearner is not null
+      ? 'Ces résultats sont conservés dans le profil élève. Le crédit de minutes dépend des réglages parentaux.'
+      : 'Les résultats de découverte peuvent disparaître avec la session et ne rapportent aucune minute.' }}</p>
+</main>
+{% include 'components/_site_footer.html.twig' %}
+</body>
+</html>

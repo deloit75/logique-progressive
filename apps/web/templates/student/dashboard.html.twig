@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Mon espace élève — Logique Progressive</title>
+  <meta name="theme-color" content="#1E2E5A">
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+  <link rel="stylesheet" href="/assets/path.css?v=20261128">
+</head>
+<body>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-student">
+
+  <div class="page-heading">
+    <p class="eyebrow">Mon aventure logique</p>
+    <h1>Bonjour {{ learner.display_name }} ! 🎒</h1>
+  </div>
+  <p class="muted">Bienvenue dans ton espace personnel · niveau {{ learner.grade_level }}.
+    Tous tes exercices sont enregistrés pour toi.</p>
+  <div class="hero-actions">
+    <a class="action" href="{{ path('exercise_daily') }}">🧭 Mon parcours du jour</a>
+    <a class="button button--secondary" href="{{ path('exercise_catalog') }}">Choisir librement un exercice</a>
+    <a class="button button--secondary" href="{{ path('exercise_progress') }}">Voir ma progression</a>
+  </div>
+
+  {% if screenWallet.ready and screenWallet.rules.enabled %}
+    <section class="card">
+      <div class="section-title">
+        <h2>🕹️ Ma réserve de loisirs</h2>
+        <span class="pill">Barème de ma famille</span>
+      </div>
+      <div class="insights-stats">
+        <div><strong>{{ screenWallet.balance }} min</strong><span>Pour les loisirs</span></div>
+        <div><strong>+{{ screenWallet.earned_today }} min</strong><span>Gagnées aujourd'hui</span></div>
+      </div>
+      <p class="muted">Les exercices réussis peuvent rapporter des minutes selon
+        les règles choisies par tes parents. Ils valident les minutes utilisées
+        et décident quand tu peux jouer.</p>
+    </section>
+  {% endif %}
+
+  <section class="card">
+    <div class="section-title">
+      <h2>Mes aventures récentes</h2>
+      <a href="{{ path('exercise_history') }}">Mon historique →</a>
+    </div>
+    <div class="insights-stats">
+      <div><strong>{{ learningInsights.last7 }}</strong><span>exercices en 7 jours</span></div>
+      <div><strong>{{ learningInsights.unique30 }}</strong><span>défis différents en 30 jours</span></div>
+      <div><strong>{{ learningInsights.successes30 }}</strong><span>réussites à 4 ou 5 étoiles en 30 jours</span></div>
+    </div>
+    <p class="muted">Aucune obligation de travailler chaque jour : tes progrès sont personnels.</p>
+  </section>
+
+  <section class="card">
+    <h2>Mon parcours</h2>
+    {% if progress is empty %}
+      <p class="muted">Tu n'as pas encore fait d'exercice enregistré. Choisis ton premier défi !</p>
+    {% else %}
+      <div class="grid">
+        {% for item in progress %}
+          <div class="badge">
+            <strong>{{ item.group_code }}</strong>
+            <p>{{ item.attempts_count }} essais · palier {{ item.difficulty_tier }}/3</p>
+            <p class="muted">Meilleur résultat : {{ item.best_stars }}/5 étoiles</p>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="section-title">
+      <h2>🏅 Mes badges de spécialité</h2>
+      <a href="{{ path('exercise_badges') }}">Voir les règles →</a>
+    </div>
+    <p class="muted">Ces badges récompensent tes réussites, toutes classes confondues.</p>
+    <div class="badge-group">
+      {% for specialty in badges %}
+        <article class="card">
+          <h3>{{ specialty.icon }} {{ specialty.title }}</h3>
+          <p class="muted">{{ specialty.highest }} rang(s) gagné(s) sur 3</p>
+          <div class="achievement-grid">
+            {% for badge in specialty.badges %}
+              {% include 'components/_badge.html.twig' with {
+                group: specialty.code, subjectLabel: specialty.title, grade: 'general',
+                rank: badge.rank, name: badge.title, earned: badge.earned
+              } only %}
+            {% endfor %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>🎯 Mes badges par niveau scolaire</h2>
+    <p class="muted">Les collections des classes précédentes restent avec toi.</p>
+    {% for collection in schoolCollections %}
+      <div class="badge-collection">
+        <h3>{{ collection.grade }}{% if collection.grade == learner.grade_level %} · ma classe actuelle{% endif %}</h3>
+        <div class="badge-group">
+          {% for specialty in collection.specialties %}
+            {% if specialty.available %}
+              <article class="card">
+                <h4>{{ specialty.icon }} {{ specialty.title }}</h4>
+                <div class="achievement-grid">
+                  {% for badge in specialty.badges %}
+                    {% include 'components/_badge.html.twig' with {
+                      group: specialty.code, subjectLabel: specialty.title,
+                      grade: collection.grade, rank: badge.rank,
+                      name: badge.name, earned: badge.earned
+                    } only %}
+                  {% endfor %}
+                </div>
+              </article>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  </section>
+
+  <section class="card">
+    <h2>Mes derniers exercices</h2>
+    {% if history is empty %}
+      <p class="muted">Aucune tentative enregistrée.</p>
+    {% else %}
+      <ul>
+        {% for item in history %}
+          <li>{{ item.template_slug }} : {{ item.stars }}/5 étoiles
+            · {{ item.assessed_at|date('d/m/Y à H:i') }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+  <p class="muted">Tu peux progresser à ton rythme. Les badges ne sont pas un classement des élèves.</p>
+</main>
+{% include 'components/_site_footer.html.twig' %}
+</body>
+</html>

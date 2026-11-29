@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Profil {{ learner.display_name }} — Logique Progressive</title>
+  <meta name="theme-color" content="#1E2E5A">
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+  <link rel="stylesheet" href="/assets/path.css?v=20261128">
+</head>
+<body>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-family">
+  <nav><a href="{{ path('app_family') }}">← Mon espace famille</a></nav>
+  <p class="eyebrow">Suivi de l'apprentissage</p>
+  <h1>Profil de {{ learner.display_name }}</h1>
+  <p class="muted">Niveau scolaire : <strong>{{ learner.grade_level }}</strong></p>
+  <section class="card">
+    <div class="section-title">
+      <h2>⏱️ Minutes de loisirs gagnées</h2>
+      <a href="{{ path('app_family_screen_minutes', {'learnerId': learner.id}) }}">
+        Régler le barème individuel →
+      </a>
+    </div>
+    {% if screenWallet.ready %}
+      <div class="insights-stats">
+        <div><strong>{{ screenWallet.balance }} min</strong><span>Disponibles</span></div>
+        <div><strong>+{{ screenWallet.earned_today }} min</strong><span>Gagnées aujourd'hui</span></div>
+      </div>
+      <p class="muted">Barème {{ screenWallet.rules.enabled ? 'actif' : 'désactivé' }} :
+        vous pouvez le personnaliser pour {{ learner.display_name }} et enregistrer
+        les minutes utilisées.</p>
+    {% else %}
+      <p class="muted">La banque de minutes sera disponible après activation technique.
+        Les exercices et les badges restent inchangés.</p>
+    {% endif %}
+  </section>
+
+  {% for message in app.flashes('success') %}
+    <p class="notice" role="status">{{ message }}</p>
+  {% endfor %}
+  {% for message in app.flashes('error') %}
+    <p class="error" role="alert">{{ message }}</p>
+  {% endfor %}
+
+  <section class="card">
+    <h2>▶ Continuer les exercices</h2>
+    <p class="muted">Les étoiles, les paliers et les réussites seront enregistrés pour ce profil.
+      Vous pourrez changer d'élève depuis l'espace famille.</p>
+    <form method="post" action="{{ path('app_family_learner_activate', {'learnerId': learner.id}) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('activate_learner_' ~ learner.id) }}">
+      <button type="submit">Travailler avec {{ learner.display_name }}</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>🔐 Connexion autonome de l'élève</h2>
+    <p class="muted">L'enfant peut se connecter sans connaître le mot de passe du parent. Il
+      n'a accès qu'à ses propres exercices, résultats et badges. Aucun accès aux réglages de la famille.</p>
+    {% if studentAccount is null %}
+      <p class="muted">Aucun identifiant élève n'est encore créé.</p>
+    {% else %}
+      <p><strong>Identifiant :</strong> {{ studentAccount.login }}
+        · <strong>{{ studentAccount.enabled ? 'Compte actif' : 'Connexion suspendue' }}</strong></p>
+    {% endif %}
+    <form method="post" action="{{ path('app_student_credentials', {'learnerId': learner.id}) }}">
+      <input type="hidden" name="_csrf_token"
+        value="{{ csrf_token('student_credentials_' ~ learner.id) }}">
+      {% if studentAccount is null %}
+        <label for="student-login">Nouvel identifiant élève</label>
+        <input id="student-login" type="text" name="login" minlength="3" maxlength="40"
+          pattern="[a-zA-Z0-9][a-zA-Z0-9._-]{2,39}" autocomplete="off"
+          placeholder="ex. alex.6e" required>
+      {% else %}
+        <input type="hidden" name="login" value="{{ studentAccount.login }}">
+      {% endif %}
+      <label for="student-password">{{ studentAccount is null ? 'Mot de passe élève' : 'Nouveau mot de passe élève' }}</label>
+      <input id="student-password" type="password" name="password"
+        minlength="12" maxlength="1024" autocomplete="new-password" required>
+      <label for="student-confirm">Confirmer le mot de passe</label>
+      <input id="student-confirm" type="password" name="confirmation"
+        minlength="12" maxlength="1024" autocomplete="new-password" required>
+      <p class="muted">12 caractères minimum. Choisissez un mot de passe personnel
+        et ne réutilisez pas celui du parent. Il ne sera plus affiché après enregistrement.</p>
+      <button type="submit">{{ studentAccount is null ? 'Créer la connexion élève' : 'Remplacer le mot de passe et réactiver' }}</button>
+    </form>
+    {% if studentAccount is not null %}
+      <form method="post"
+        action="{{ path('app_student_account_status', {'learnerId': learner.id, 'operation': studentAccount.enabled ? 'suspendre' : 'reactiver'}) }}">
+        {% set operation = studentAccount.enabled ? 'suspendre' : 'reactiver' %}
+        <input type="hidden" name="_csrf_token"
+          value="{{ csrf_token('student_status_' ~ learner.id ~ '_' ~ operation) }}">
+        <button type="submit">{{ studentAccount.enabled ? 'Suspendre la connexion élève' : 'Réactiver la connexion élève' }}</button>
+      </form>
+    {% endif %}
+    <p class="muted"><a href="{{ path('app_login') }}">Page de connexion des élèves et des parents</a>.
+      Les résultats de l'enfant restent conservés même si son accès est suspendu.</p>
+  </section>
+
+  <section class="card">
+    <h2>Modifier le profil</h2>
+    <p class="muted">Changer la classe ne change pas les résultats déjà obtenus.</p>
+    <form method="post" action="{{ path('app_family_learner_update', {'learnerId': learner.id}) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('edit_learner_' ~ learner.id) }}">
+      <label for="display-name">Nom d'usage ou pseudonyme</label>
+      <input id="display-name" name="display_name" type="text"
+        maxlength="80" value="{{ learner.display_name }}" required>
+      <label for="grade-level">Niveau scolaire</label>
+      <select id="grade-level" name="grade_level" required>
+        {% for grade in grades %}
+          <option value="{{ grade }}" {{ learner.grade_level == grade ? 'selected' : '' }}>{{ grade }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">Enregistrer les modifications</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="section-title">
+      <h2>📈 Bilan pédagogique des 30 derniers jours</h2>
+      <a href="#dernieres-tentatives">Voir ses dernières tentatives ↓</a>
+    </div>
+    <p class="muted">Ce bilan suit la diversité des exercices et les résultats de l'enfant,
+      sans comparaison avec d'autres élèves. Les jours sans activité ne sont pas pénalisés.</p>
+    <div class="insights-stats">
+      <div><strong>{{ learningInsights.last7 }}</strong><span>défis travaillés sur 7 jours</span></div>
+      <div><strong>{{ learningInsights.last30 }}</strong><span>exercices sur 30 jours</span></div>
+      <div><strong>{{ learningInsights.unique30 }}</strong><span>modèles différents sur 30 jours</span></div>
+      <div><strong>{{ learningInsights.last30 > 0
+        ? (learningInsights.successes30 / learningInsights.last30 * 100)|round : '—' }}{% if learningInsights.last30 > 0 %} %{% endif %}</strong>
+        <span>résultats d'au moins 4 étoiles sur 30 jours</span></div>
+    </div>
+    <div class="insight-groups">
+      {% for group in learningInsights.groups %}
+        {% set review = group.last30 >= 3 and group.successes30 * 5 < group.last30 * 3 %}
+        {% set discovery = group.last30 == 0 %}
+        <div class="insight-group" data-advice="{{ discovery ? 'discovery' : (review ? 'review' : 'regular') }}">
+          <h3>{{ group.label }}</h3>
+          <p>{{ group.last30 }} {{ group.last30 == 1 ? 'essai' : 'essais' }}
+            · {{ group.distinct30 }} {{ group.distinct30 == 1 ? 'défi' : 'défis' }} différent(s)</p>
+          <p class="muted small">{{ discovery
+            ? 'À découvrir tranquillement.'
+            : (review ? 'À consolider avec de nouveaux exemples.'
+            : 'Continuer à varier les situations.') }}</p>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="muted small">Les étoiles ne mesurent pas la durée ni la compréhension à elles seules.
+      Le bilan n'est pas une évaluation scolaire.</p>
+  </section>
+
+  <section class="card">
+    <h2>Progression enregistrée</h2>
+    {% if progress is empty %}
+      <p class="muted">Aucun exercice enregistré pour l'instant. Cliquez sur « Travailler avec » pour commencer.</p>
+    {% else %}
+      <ul>
+        {% for item in progress %}
+          <li><strong>{{ item.group_code }}</strong> : {{ item.attempts_count }}
+            {{ item.attempts_count == 1 ? 'tentative' : 'tentatives' }},
+            meilleur score {{ item.best_stars }}/5, palier {{ item.difficulty_tier }}/3</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="section-title">
+      <h2>🏅 Badges de spécialité</h2>
+      <a href="{{ path('exercise_badges') }}">Catalogue des badges →</a>
+    </div>
+    <div class="badge-group">
+      {% for specialty in badges %}
+        <article class="card">
+          <h3>{{ specialty.icon }} {{ specialty.title }}</h3>
+          <p class="muted">{{ specialty.highest }} rang(s) gagné(s) sur 3</p>
+          <div class="achievement-grid">
+            {% for badge in specialty.badges %}
+              {% include 'components/_badge.html.twig' with {
+                group: specialty.code, subjectLabel: specialty.title, grade: 'general',
+                rank: badge.rank, name: badge.title, earned: badge.earned
+              } only %}
+            {% endfor %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>🎯 Badges par niveau scolaire</h2>
+    <p class="muted">Les badges des classes déjà pratiquées restent visibles
+      même lorsque l'élève change de niveau.</p>
+    {% for collection in schoolBadgeCollections %}
+      <div class="badge-collection">
+        <h3>{{ collection.grade }}{% if collection.grade == learner.grade_level %} · classe actuelle{% endif %}</h3>
+        <div class="badge-group">
+          {% for specialty in collection.specialties %}
+            {% if specialty.available %}
+              <article class="card">
+                <h4>{{ specialty.icon }} {{ specialty.title }}</h4>
+                <div class="achievement-grid">
+                  {% for badge in specialty.badges %}
+                    {% include 'components/_badge.html.twig' with {
+                      group: specialty.code, subjectLabel: specialty.title,
+                      grade: collection.grade, rank: badge.rank,
+                      name: badge.name, earned: badge.earned
+                    } only %}
+                  {% endfor %}
+                </div>
+                <p class="muted small">{{ specialty.successes }} réussite(s) de ce niveau.</p>
+              </article>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  </section>
+
+  <section class="card" id="dernieres-tentatives">
+    <h2>Dernières tentatives permanentes</h2>
+    {% if history is empty %}
+      <p class="muted">Aucune tentative enregistrée pour cet élève pour le moment.</p>
+    {% else %}
+      <ul>
+        {% for item in history %}
+          <li>{{ item.template_slug }} — {{ item.stars }}/5 étoiles,
+            palier {{ item.difficulty_tier }}/3,
+            le {{ item.assessed_at|date('d/m/Y à H:i') }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+</main>
+{% include 'components/_site_footer.html.twig' %}
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1E2E5A">
+  <title>Badges et niveaux — Logique Progressive</title>
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+</head>
+<body>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-badges">
+  <nav aria-label="Fil d'Ariane"><a href="{{ path('exercise_catalog') }}">← Catalogue des exercices</a></nav>
+  <section class="page-heading">
+    <p class="eyebrow">Une collection qui grandit avec toi</p>
+    <h1>🏅 Les badges à conquérir</h1>
+    <p class="muted">Quatre spécialités, trois rangs de réussite et un badge distinct pour chaque
+      niveau scolaire. Débloque « Éclaireur », puis « Confirmé » et « Expert ».</p>
+  </section>
+
+  <div class="info" role="note">
+    <strong>Les badges se gagnent en jouant, pas en cliquant.</strong>
+    <p class="muted">Cette galerie présente les objectifs, jamais les résultats d'un autre enfant.
+      Tes badges personnels apparaissent dans ton espace élève et ta fiche familiale.
+      Les nouveaux défis de chaque classe peuvent faire progresser tes collections.</p>
+  </div>
+
+  <div class="section-title">
+    <h2>Choisir une classe</h2>
+  </div>
+  <div class="achievement-key" aria-label="Couleur des classes">
+    <span><b></b> Primaire</span><span><b></b> Collège</span><span><b></b> Lycée</span>
+  </div>
+  <nav class="levels" aria-label="Niveaux scolaires">
+    {% for level in gradeLevels %}
+      {% set stage = level.grade in ['CP','CE1','CE2','CM1','CM2']
+        ? 'primaire' : (level.grade in ['6e','5e','4e','3e'] ? 'college' : 'lycee') %}
+      <a class="level{{ level.available ? '' : ' planned' }}"
+         data-stage="{{ stage }}" href="{{ path('exercise_badges', {'niveau': level.grade}) }}"
+         {% if gradeCatalog.grade == level.grade %}aria-current="page"{% endif %}
+         title="{{ level.available ? level.modelCount ~ ' modèles disponibles' : 'Exercices en préparation' }}">
+        {{ level.grade }}{% if not level.available %} · bientôt{% endif %}
+      </a>
+    {% endfor %}
+  </nav>
+
+  <div class="section-title">
+    <h2>Ma collection de {{ gradeCatalog.grade }}</h2>
+    <span class="pill">★ 4 étoiles sur 5 = réussite</span>
+  </div>
+  <p class="muted">Pour devenir Confirmé ou Expert, réussis des exercices plus difficiles et
+    reviens jouer sur plusieurs jours. Un défi de la classe suivante est toujours autorisé.</p>
+
+  <section class="badge-group" aria-label="Badges du niveau sélectionné">
+    {% for specialty in gradeCatalog.specialties %}
+      <article class="card">
+        <h3>{{ specialty.icon }} {{ specialty.title }}</h3>
+        {% if specialty.available %}
+          <p class="muted">{{ specialty.modelCount }} {{ specialty.modelCount == 1
+            ? 'type de défi disponible' : 'types de défis disponibles' }} en {{ gradeCatalog.grade }}.</p>
+          <div class="achievement-grid">
+            {% for badge in specialty.badges %}
+              {% include 'components/_badge.html.twig' with {
+                group: specialty.code, subjectLabel: specialty.title, grade: gradeCatalog.grade,
+                rank: badge.rank, name: badge.name, earned: false
+              } only %}
+            {% endfor %}
+          </div>
+          <details>
+            <summary>Comment gagner ces badges ?</summary>
+            {% for badge in specialty.badges %}
+              <p><strong>{{ badge.name }} :</strong>
+                {{ badge.successes }} réussites sur au moins {{ badge.days }}
+                {{ badge.days == 1 ? 'jour' : 'jours' }}{% if badge.models > 1 %},
+                avec {{ badge.models }} types de défis{% endif %}{% if badge.advanced > 0 %},
+                dont {{ badge.advanced }} à la difficulté {{ badge.tier }}{% if badge.tier == 2 %} ou 3{% endif %}{% endif %}.
+              </p>
+            {% endfor %}
+          </details>
+          {% if specialty.nextLevelAvailable %}
+            <p class="next">🎯 Prochain défi : les badges de {{ gradeCatalog.nextGrade }}
+              en {{ specialty.title|lower }}.</p>
+          {% elseif gradeCatalog.nextGrade is not null %}
+            <p class="muted small">Les défis de {{ gradeCatalog.nextGrade }} dans cette spécialité
+              seront ajoutés progressivement.</p>
+          {% endif %}
+        {% else %}
+          <p class="muted">Les défis de cette spécialité pour le niveau {{ gradeCatalog.grade }}
+            sont en préparation. Aucun badge n'est encore attribuable.</p>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </section>
+
+  <details>
+    <summary>Voir aussi les badges généraux de spécialité</summary>
+    <p class="muted">Ils récompensent les réussites dans une spécialité, indépendamment de la classe.</p>
+    <div class="badge-group">
+      {% for specialty in specialties %}
+        <div class="card">
+          <h3>{{ specialty.icon }} {{ specialty.title }}</h3>
+          <div class="achievement-grid">
+            {% for badge in specialty.badges %}
+              {% include 'components/_badge.html.twig' with {
+                group: specialty.code, subjectLabel: specialty.title, grade: 'general',
+                rank: badge.rank, name: badge.title, earned: false
+              } only %}
+            {% endfor %}
+          </div>
+          <p class="muted small">Éclaireur : 3 réussites · Confirmé : 8 · Expert : 15,
+            avec plusieurs jours de pratique.</p>
+        </div>
+      {% endfor %}
+    </div>
+  </details>
+
+  <p class="muted">Un même défi signé ne compte qu'une fois. Les badges récompensent
+    la progression ; ils ne sont ni un examen ni un crédit automatique de temps d’écran.</p>
+</main>
+{% include 'components/_site_footer.html.twig' %}
+</body>
+</html>

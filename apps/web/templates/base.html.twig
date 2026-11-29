@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1E2E5A">
+  <title>{% block title %}Logique Progressive{% endblock %}</title>
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+  {% block stylesheets %}{% endblock %}
+  {% block javascripts %}{% endblock %}
+</head>
+<body>
+  {% include 'components/_site_header.html.twig' %}
+  <main id="contenu" class="site-main">
+    {% block body %}{% endblock %}
+  </main>
+  {% include 'components/_site_footer.html.twig' %}
+</body>
+</html>

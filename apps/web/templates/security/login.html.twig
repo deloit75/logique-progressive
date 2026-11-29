@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Connexion — Logique Progressive</title>
+  <meta name="theme-color" content="#1E2E5A">
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+</head>
+<body>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-login">
+  <p><a href="{{ path('app_home') }}">← Accueil</a></p>
+  <div class="card">
+    <h1>Connexion</h1>
+    <p class="muted">Parents et élèves utilisent leur identifiant personnel. Le parent gère les accès des enfants depuis son espace famille ; l'inscription publique reste fermée.</p>
+    {% if has_error %}
+      <p class="error" role="alert">Connexion impossible. Vérifiez vos identifiants ou réessayez plus tard.</p>
+    {% endif %}
+    <form method="post" action="{{ path('app_login') }}">
+      <label for="username">Identifiant (ou adresse email pour un parent)</label>
+      <input id="username" name="_username" type="text" maxlength="190"
+        value="{{ last_username }}" autocomplete="username" autocapitalize="off"
+        spellcheck="false" required autofocus>
+
+      <label for="password">Mot de passe</label>
+      <input id="password" name="_password" type="password" autocomplete="current-password"
+        required>
+
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+      <button type="submit">Se connecter</button>
+    </form>
+  </div>
+</main>
+{% include 'components/_site_footer.html.twig' %}
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Mon espace famille — Logique Progressive</title>
+  <meta name="theme-color" content="#1E2E5A">
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+</head>
+<body>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-family">
+
+  <p class="eyebrow">Mon tableau de bord</p>
+  <h1>Mon espace famille</h1>
+  <p class="muted">Connecté en tant que <strong>{{ login }}</strong>.</p>
+
+  {% for message in app.flashes('success') %}
+    <p class="notice" role="status">{{ message }}</p>
+  {% endfor %}
+  {% for message in app.flashes('error') %}
+    <p class="error" role="alert">{{ message }}</p>
+  {% endfor %}
+
+  {% if activeLearner is not null %}
+    <section class="card" role="status">
+      <strong>🎒 En cours : {{ activeLearner.display_name }}</strong>
+      <p class="muted">Les prochains exercices seront sauvegardés dans son profil.</p>
+      <form method="post" action="{{ path('app_family_learner_stop') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('stop_learner') }}">
+        <button type="submit">Arrêter cette session élève</button>
+      </form>
+    </section>
+  {% endif %}
+
+  <section class="card">
+    <div class="section-title"><h2>🎒 Profils élèves</h2><a href="{{ path('exercise_catalog') }}">Découvrir les exercices →</a></div>
+    {% if children is empty %}
+      <p class="muted">Aucun élève n'est encore rattaché à votre compte. Ajoutez votre premier profil ci-dessous.</p>
+    {% else %}
+      <ul class="profile-list">
+        {% for child in children %}
+          <li>
+            <a class="child-link" href="{{ path('app_family_learner', {'learnerId': child.id}) }}">
+              <strong>{{ child.display_name }}</strong>
+              <span>Niveau {{ child.grade_level }} · Voir le profil</span>
+            </a>
+            <form method="post" action="{{ path('app_family_learner_activate', {'learnerId': child.id}) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token('activate_learner_' ~ child.id) }}">
+              <button type="submit">Faire des exercices pour {{ child.display_name }}</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>＋ Ajouter un profil élève</h2>
+    <p class="muted">Un prénom ou un pseudonyme suffit : inutile de saisir un nom complet. Le niveau scolaire peut être changé plus tard.</p>
+    <form method="post" action="{{ path('app_family_learner_create') }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('create_learner') }}">
+      <div class="form-grid">
+        <div>
+          <label for="display-name">Nom d'usage ou pseudonyme</label>
+          <input id="display-name" name="display_name" type="text"
+            maxlength="80" autocomplete="off" required placeholder="Exemple : Alex">
+        </div>
+        <div>
+          <label for="grade-level">Niveau scolaire</label>
+          <select id="grade-level" name="grade_level" required>
+            {% for grade in grades %}
+              <option value="{{ grade }}" {{ grade == '6e' ? 'selected' : '' }}>{{ grade }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <p><button type="submit">Créer le profil</button></p>
+    </form>
+  </section>
+
+  {% if familiesReady %}
+    <section class="card">
+      <h2>Responsables de la famille</h2>
+      {% if guardians is empty %}
+        <p class="muted">Aucun responsable actif n'est rattaché à cet espace pour le moment.</p>
+      {% else %}
+        <ul>
+          {% for guardian in guardians %}
+            <li><strong>{{ guardian.login }}</strong> · membre depuis le {{ guardian.joined_at|date('d/m/Y') }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2>✉ Inviter un autre responsable</h2>
+      <p class="muted">Un parent déjà inscrit peut parrainer un nouvel utilisateur. Il peut rejoindre
+        la même famille avec accès aux mêmes profils élèves, ou créer une famille indépendante.</p>
+      {% for link in app.flashes('invitation_link') %}
+        <div class="muted-box">
+          <label for="invitation-link">Lien d'invitation (à copier, affiché une seule fois)</label>
+          <input class="invitation-link" id="invitation-link" type="text" readonly
+            value="{{ link }}" onclick="this.select()" aria-describedby="invitation-advice">
+          <p id="invitation-advice" class="muted small">Transmettez-le uniquement au responsable concerné,
+            par un canal privé. Aucun email automatique n'est encore envoyé.</p>
+        </div>
+      {% endfor %}
+      <form method="post" action="{{ path('app_family_invite_create') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('create_family_invitation') }}">
+        <label for="invitee-email">Adresse email du futur responsable</label>
+        <input id="invitee-email" name="invitee_email" type="email" maxlength="190"
+          autocomplete="off" required placeholder="adresse@example.fr">
+        <label for="join-mode">Organisation de la famille</label>
+        <select id="join-mode" name="join_mode" required>
+          <option value="shared">Même famille : partager les profils élèves après mon approbation</option>
+          <option value="separate">Famille différente : créer un nouvel espace indépendant</option>
+        </select>
+        <p class="muted small">Invitation valable 7 jours et à usage unique.
+          L'adresse email du destinataire sera fixée dans son compte.
+          L'accès aux élèves d'une famille partagée demande une approbation distincte.</p>
+        <button type="submit">Créer une invitation</button>
+      </form>
+
+      {% if invitations is not empty %}
+        <h3>Invitations déjà créées</h3>
+        <ul class="invitation-list">
+          {% for invitation in invitations %}
+            <li>
+              <strong>{{ invitation.invitee_email }}</strong>
+              · {{ invitation.join_mode == 'shared' ? 'Famille commune' : 'Famille indépendante' }}
+              · {% if invitation.status == 'pending' and invitation.expires_at|date('U') < 'now'|date('U') %}
+                  Expirée
+                {% elseif invitation.status == 'pending' %}En attente d'inscription
+                {% elseif invitation.status == 'registered' %}Inscription à approuver
+                {% elseif invitation.status == 'approved' %}Inscription terminée
+                {% else %}Annulée{% endif %}
+              {% if invitation.status == 'registered' and invitation.join_mode == 'shared' %}
+                <p class="muted small">Compte créé : {{ invitation.candidate_login }}.
+                  Vérifiez l'identité de cette personne avant de lui ouvrir l'accès aux enfants.</p>
+                <form method="post" action="{{ path('app_family_invite_approve', {'invitationId': invitation.id}) }}">
+                  <input type="hidden" name="_csrf_token"
+                    value="{{ csrf_token('approve_invitation_' ~ invitation.id) }}">
+                  <button type="submit">Approuver ce responsable</button>
+                </form>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>Et ensuite ?</h2>
+    <p class="muted">Sélectionnez un élève pour enregistrer immédiatement ses exercices, étoiles et badges. Sans profil actif, les exercices restent anonymes et provisoires.</p>
+    <a href="{{ path('exercise_catalog') }}">Voir les exercices</a>
+  </section>
+</main>
+{% include 'components/_site_footer.html.twig' %}
+</body>
+</html>

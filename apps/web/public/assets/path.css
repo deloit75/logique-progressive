@@ -1,0 +1,44 @@
+/* Parcours quotidien et suivi pédagogique — complément à brand.css. */
+.daily-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:20px 0}
+.daily-mission {display:flex;flex-direction:column;gap:8px;margin:0!important;
+ border-top:5px solid var(--teal-light)}
+.daily-mission:nth-child(2) {border-top-color:var(--middle-school)}
+.daily-mission:nth-child(3) {border-top-color:var(--amber)}
+.daily-mission:nth-child(4) {border-top-color:var(--high-school)}
+.daily-mission h2 {margin:5px 0}
+.daily-mission .button {align-self:flex-start;margin-top:auto}
+.daily-mission--done {background:#F1FAF6;border-color:#A9DBBD}
+.daily-mission__subject {font-weight:770;color:var(--navy)}
+.daily-overview {background:linear-gradient(110deg,#F0FFFA,#FFFFFF)}
+.daily-next {display:flex;flex-wrap:wrap;margin:26px 0}
+.daily-next .button {max-width:100%}
+.insights-stats {display:flex;gap:14px;flex-wrap:wrap;margin:16px 0}
+.insights-stats>div {flex:1;min-width:145px;background:#F2F7FC;border:1px solid #E1E9F3;
+ border-radius:15px;padding:17px}
+.insights-stats strong {display:block;font-size:1.75rem;color:var(--navy)}
+.insights-stats span {display:block;color:var(--muted);font-size:.88rem;margin-top:3px;line-height:1.5}
+.insight-groups {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:16px 0}
+.insight-group {padding:16px;background:#F8FAFD;border:1px solid #DFE8F2;border-radius:14px}
+.insight-group h3 {margin:0 0 7px}
+.insight-group p {margin:5px 0}
+.insight-group[data-advice=review] {background:#FFF7EB;border-color:#F4D6A9}
+.insight-group[data-advice=discovery] {background:#EDF7FD;border-color:#C8E2F3}
+.history-list {padding:0;margin:0;list-style:none}
+.history-list li {display:flex;align-items:center;justify-content:space-between;gap:16px;
+ flex-wrap:wrap;border-bottom:1px solid var(--line);padding:17px 0}
+.history-list li:last-child {border-bottom:0}
+.history-list li>span:first-child {flex:1;min-width:200px}
+.history-list .small {display:block}
+.challenge-state {display:inline-flex;font-size:.81rem;padding:4px 10px;border-radius:99px;
+ background:#EDF4FA;color:#334B70;font-weight:700}
+.challenge-state[data-state=review] {background:#FFF0DE;color:#825614}
+.challenge-state[data-state=success] {background:#E4F7ED;color:#15764C}
+.challenge-state[data-state=new] {background:#EDF0FF;color:#4554A5}
+@media (max-width:700px) {
+ .daily-grid,.insight-groups {grid-template-columns:1fr}
+ .daily-mission {min-height:0}
+ .insights-stats>div {min-width:130px}
+}
+@media print {
+ .daily-mission {break-inside:avoid}
+}

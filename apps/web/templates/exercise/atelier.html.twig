@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ metadata.title }} — Logique Progressive</title>
+  <meta name="theme-color" content="#1E2E5A">
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+</head>
+<body>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-exercise">
+  <nav><a href="{{ path('exercise_catalog') }}">← Tous les exercices</a></nav>
+  {% if activeLearner is not null %}
+    <div class="progress" role="status">🎒 Tu travailles pour
+      <strong>{{ activeLearner.display_name }}</strong>.
+      Les étoiles seront sauvegardées dans ce profil.
+      {% if challengeGrade is not null %}Défi de niveau {{ challengeGrade }}.{% endif %}
+      <a href="{{ path(studentMode ? 'app_student_dashboard' : 'app_family') }}">{{ studentMode ? 'Mon espace élève' : 'Changer d’élève' }}</a>.</div>
+  {% else %}
+    <div class="progress">Mode découverte : progression provisoire.
+      <a href="{{ path('app_family') }}">Choisir un profil élève</a>.</div>
+  {% endif %}
+  <p class="muted">{{ metadata.level }} · {{ metadata.subject }} · {{ metadata.duration }} min environ</p>
+  <p class="eyebrow">Un défi, étape par étape</p>
+  <h1>{{ metadata.icon }} {{ metadata.title }}</h1>
+  <p class="muted"><a href="{{ path('exercise_daily') }}">🧭 Revenir à mon parcours du jour</a></p>
+  <p class="muted"><strong>Objectif :</strong> {{ metadata.skill }}.</p>
+  <p class="pill">Difficulté · palier {{ tier }} sur 3</p>
+  <p class="muted">
+    {% if tier == 1 %}
+      Quatre questions guidées pour construire le raisonnement.
+    {% elseif tier == 2 %}
+      Trois questions : la première étape est à retrouver sans aide.
+    {% else %}
+      Deux questions finales : retrouve seul les étapes intermédiaires.
+    {% endif %}
+  </p>
+  <div class="story">
+    {{ story }}
+    {% if table is not null %}
+      <table>
+        <caption>Nombre de livres empruntés par jour</caption>
+        <thead><tr><th scope="col">Jour</th><th scope="col">Livres empruntés</th></tr></thead>
+        <tbody>
+          {% for day, number in table %}
+            <tr><th scope="row">{{ day|capitalize }}</th><td>{{ number }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </div>
+
+  {% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+
+  {% if results is null %}
+    <form method="post" action="{{ path('exercise_play', {slug: slug}) }}">
+      <input type="hidden" name="token" value="{{ token }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('exercise_' ~ slug) }}">
+      {% for step in steps %}
+        <fieldset>
+          <legend>{{ loop.index }}. {{ step.question }} <span class="points">({{ step.weight }} {{ step.weight == 1 ? 'point' : 'points' }})</span></legend>
+          {% if step.type == 'number' %}
+            <label for="answer-{{ step.id }}">Ta réponse :</label>
+            <input id="answer-{{ step.id }}" name="answers[{{ step.id }}]" type="number" step="1" min="0" required>
+          {% elseif step.type == 'text' or step.type == 'time' %}
+            <label for="answer-{{ step.id }}">Ta réponse :</label>
+            <input id="answer-{{ step.id }}" name="answers[{{ step.id }}]" type="text" maxlength="40" autocomplete="off"{% if step.type == 'time' %} placeholder="ex. 09:25" inputmode="text"{% endif %} required>
+          {% elseif step.type == 'choice' %}
+            {% for value, label in step.choices %}
+              <label class="choice"><input type="radio" name="answers[{{ step.id }}]" value="{{ value }}" required>{{ label }}</label>
+            {% endfor %}
+          {% endif %}
+        </fieldset>
+      {% endfor %}
+      <button type="submit">Corriger mon exercice</button>
+    </form>
+  {% else %}
+    <h2>🏆 Mon résultat</h2>
+    <p class="stars" aria-label="{{ results.stars }} étoiles sur 5">{% for i in 1..5 %}{{ i <= results.stars ? '★' : '☆' }}{% endfor %}</p>
+    <p><strong>{{ results.stars }}/5 étoiles</strong> — tu peux progresser à ton rythme.</p>
+    {% if minutesMessage %}
+      <p class="notice" role="status">{{ minutesMessage }}</p>
+    {% endif %}
+    {% if progressMessage %}
+      <div class="progress" role="status">{{ progressMessage }}
+        <a href="{{ path('exercise_progress') }}">Voir mon parcours</a>.
+      </div>
+    {% endif %}
+
+    <section class="correction" aria-label="Correction détaillée">
+      <h2>Correction expliquée</h2>
+      {% for step in correctionSteps %}
+        {% set feedback = results.steps[step.id] ?? null %}
+        <div class="result">
+          <strong>{{ loop.index }}. {{ step.question }}</strong>
+          {% if feedback is not null %}
+            <p class="{{ feedback.correct ? 'ok' : 'miss' }}">
+              {{ feedback.correct ? 'Bonne réponse' : 'À revoir' }}
+              — {{ feedback.points }}/{{ feedback.max }} point(s)
+            </p>
+          {% else %}
+            <p class="muted">Étape intermédiaire non demandée à ce palier (non notée).</p>
+          {% endif %}
+          <p><strong>Réponse attendue :</strong>
+            {{ step.type == 'choice' ? step.choices[step.expected] : step.expected }}
+          </p>
+          <p><strong>Explication :</strong> {{ step.explanation }}</p>
+        </div>
+      {% endfor %}
+      <p><strong>Notion mobilisée :</strong> {{ metadata.skill }}.</p>
+    </section>
+    <div class="actions">
+      <a class="button" href="{{ path('exercise_play', {slug: slug}) }}">Nouveau défi</a>
+      {% if nextSlug is not null %}
+        <a href="{{ path('exercise_play', {slug: nextSlug}) }}">Défi conseillé : {{ next.title }}</a>
+      {% endif %}
+      <a href="{{ path('exercise_catalog') }}">Choisir un autre exercice</a>
+    </div>
+  {% endif %}
+
+  <p class="muted">{{ activeLearner is not null
+      ? 'Les tentatives et badges sont conservés. Les minutes de loisir dépendent du barème décidé par les parents et ne déverrouillent pas automatiquement les appareils.'
+      : 'Mode découverte : résultats provisoires, sans attribution de minutes de loisirs.' }}</p>
+</main>
+{% include 'components/_site_footer.html.twig' %}
+</body>
+</html>

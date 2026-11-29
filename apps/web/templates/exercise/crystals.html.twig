@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le mystère des cristaux — Logique Progressive</title>
+  <meta name="theme-color" content="#1E2E5A">
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+</head>
+<body>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-exercise">
+  <nav><a href="{{ path('app_home') }}">← Accueil</a></nav>
+  <p class="muted">Logique · 6e · environ 5 à 10 minutes</p>
+  <h1>🧩 Le mystère des cristaux</h1>
+  <div class="story">
+    Une exploratrice transporte un nombre inconnu de cristaux.
+    À la première porte, elle en reçoit <strong>{{ challenge.gain }}</strong>.
+    À la deuxième, elle en perd <strong>{{ challenge.loss }}</strong>.
+    La troisième porte <strong>double</strong> les cristaux restants.
+    À la sortie, elle en possède <strong>{{ challenge.end }}</strong>.
+    <p><strong>Combien en avait-elle au départ ?</strong></p>
+  </div>
+
+  {% if error %}<p class="status" role="alert">{{ error }}</p>{% endif %}
+
+  {% if result is null %}
+    <form method="post" action="{{ path('exercise_crystals') }}">
+      {% for key in ['gain', 'loss', 'end', 'issued', 'nonce', 'signature'] %}
+        <input type="hidden" name="challenge[{{ key }}]" value="{{ challenge[key] }}">
+      {% endfor %}
+      <fieldset>
+        <legend>1. Juste avant la troisième porte (1 point)</legend>
+        <label for="third">Nombre de cristaux :</label>
+        <input id="third" name="answers[third]" type="number" min="0" step="1" required>
+      </fieldset>
+      <fieldset>
+        <legend>2. Juste avant la deuxième porte (1 point)</legend>
+        <label for="second">Nombre de cristaux :</label>
+        <input id="second" name="answers[second]" type="number" min="0" step="1" required>
+      </fieldset>
+      <fieldset>
+        <legend>3. Au départ (2 points)</legend>
+        <label for="start">Nombre de cristaux :</label>
+        <input id="start" name="answers[start]" type="number" min="0" step="1" required>
+      </fieldset>
+      <fieldset>
+        <legend>4. Quel ordre d'opérations permet de résoudre le problème ? (1 point)</legend>
+        <label class="choice"><input type="radio" name="answers[order]" value="a" required> Ajouter, retirer, multiplier par deux</label>
+        <label class="choice"><input type="radio" name="answers[order]" value="b"> Diviser par deux, ajouter les cristaux perdus, retirer ceux reçus</label>
+        <label class="choice"><input type="radio" name="answers[order]" value="c"> Diviser par deux, retirer les cristaux perdus, ajouter ceux reçus</label>
+      </fieldset>
+      <button type="submit">Vérifier mes réponses</button>
+    </form>
+  {% else %}
+    <h2>Résultat</h2>
+    <p class="stars" aria-label="{{ result.stars }} étoiles sur 5">
+      {% for i in 1..5 %}{{ i <= result.stars ? '★' : '☆' }}{% endfor %}
+    </p>
+    <p><strong>{{ result.stars }}/5 étoiles</strong> — résultats calculés côté serveur.</p>
+    <ul>
+      {% for key, label in {'third': 'Étape 1', 'second': 'Étape 2', 'start': 'Étape 3', 'order': 'Étape 4'} %}
+        <li><span class="{{ result.details[key].correct ? 'ok' : 'miss' }}">{{ label }} : {{ result.details[key].correct ? 'Réussi' : 'À revoir' }}</span>
+        ({{ result.details[key].points }}/{{ result.details[key].max }} point(s))</li>
+      {% endfor %}
+    </ul>
+    <div class="correction">
+      <h2>Correction expliquée</h2>
+      <p>Pour retrouver la quantité initiale, on <strong>remonte les étapes à l'envers</strong> :</p>
+      <ol>
+        <li>Avant le doublement : {{ challenge.end }} ÷ 2 = <strong>{{ result.beforeThird }}</strong>.</li>
+        <li>Avant la perte : {{ result.beforeThird }} + {{ challenge.loss }} = <strong>{{ result.beforeSecond }}</strong>.</li>
+        <li>Au départ : {{ result.beforeSecond }} − {{ challenge.gain }} = <strong>{{ result.start }}</strong>.</li>
+      </ol>
+      <p><strong>Connaissance mobilisée :</strong> opérations inverses et raisonnement à rebours (programme de 6e).</p>
+    </div>
+    <p><a class="button" href="{{ path('exercise_crystals') }}">Essayer avec d'autres nombres</a></p>
+    <p class="muted">Prototype : ni résultat enregistré ni minute créditée.</p>
+  {% endif %}
+</main>
+{% include 'components/_site_footer.html.twig' %}
+</body>
+</html>

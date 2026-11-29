@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Choisir un exercice — Logique Progressive</title>
+  <meta name="theme-color" content="#1E2E5A">
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+  <link rel="stylesheet" href="/assets/path.css?v=20261128">
+</head>
+<body>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-catalog">
+  <nav><a href="{{ path('app_home') }}">← Accueil</a></nav>
+  <section class="page-heading">
+    <p class="eyebrow">Bibliothèque de défis · du CP à la terminale</p>
+    <h1>Choisis ton défi</h1>
+    <p class="muted">Douze nouvelles aventures par classe : logique, calcul, données et géométrie.
+      Les situations et les nombres changent à chaque essai. Les trois paliers t'aident à gagner en autonomie,
+      avec une correction expliquée après chaque défi.</p>
+  </section>
+  {% if contextUnavailable %}
+    <section class="recommend" role="status"><strong>Profil temporairement inaccessible.</strong> Le catalogue reste consultable, mais le rattachement de l'élève et l'enregistrement de ses récompenses ne sont pas garantis.</section>
+  {% elseif activeLearner is not null %}
+    <section class="progress" role="status">
+      <strong>🎒 Profil sélectionné : {{ activeLearner.display_name }}</strong>
+      — classe {{ activeLearner.grade_level }}.
+      Les résultats sont enregistrés durablement dans son profil.
+      <a href="{{ path(studentMode ? 'app_student_dashboard' : 'app_family') }}">{{ studentMode ? 'Mon espace élève' : 'Changer d’élève' }}</a>.
+    </section>
+  {% else %}
+    <section class="recommend">
+      <strong>Mode découverte :</strong> les résultats de cette session ne sont pas sauvegardés durablement.
+      <a href="{{ path('app_family') }}">Sélectionner un profil élève</a>.
+    </section>
+  {% endif %}
+  <section class="recommend">
+    <strong>🧭 Besoin d'une idée ?</strong>
+    <a href="{{ path('exercise_daily') }}">Mon parcours du jour</a> propose quatre
+    activités différentes, adaptées au niveau et aux essais précédents.
+  </section>
+  <p class="muted"><a href="{{ path('exercise_badges') }}">🏅 Découvrir les badges de réussite</a></p>
+  {% if progressUnavailable %}
+    <section class="recommend" role="status"><strong>Progression temporairement indisponible.</strong> Le catalogue reste accessible, mais les résultats enregistrés ne peuvent pas être affichés. La sauvegarde des corrections doit être vérifiée.</section>
+  {% elseif insightsUnavailable %}
+    <p class="muted" role="status">Le détail des défis déjà tentés est momentanément indisponible.</p>
+  {% endif %}
+  <section class="progress" aria-label="Progression provisoire">
+    <strong>Mon parcours :</strong>
+    {{ progressUnavailable ? '—' : progress.count }} {{ progress.count == 1 ? 'exercice corrigé' : 'exercices corrigés' }} {{ activeLearner is not null ? 'sauvegardés' : 'dans cette session' }}.
+    <a href="{{ path('exercise_progress') }}">Voir ma progression</a>
+  </section>
+  {% if not progressUnavailable and progress.count > 0 and suggestedSlug is not null %}
+    <section class="recommend">
+      <strong>Prochain défi conseillé :</strong>
+      <a href="{{ path('exercise_play', {slug: suggestedSlug}) }}">{{ suggested.title }}</a>.
+      Une activité choisie selon tes essais précédents.
+    </section>
+  {% endif %}
+  <div class="section-title">
+    <h2>Choisir une classe</h2>
+    <span class="pill">{{ visibleCount }} {{ visibleCount == 1 ? 'défi' : 'défis' }} disponibles</span>
+  </div>
+  <div class="achievement-key" aria-label="Couleur des cycles">
+    <span><b></b> Primaire</span><span><b></b> Collège</span><span><b></b> Lycée</span>
+  </div>
+  <nav class="levels" aria-label="Filtrer les exercices par niveau scolaire">
+    {% for grade in gradeLevels %}
+      {% set stage = grade in ['CP','CE1','CE2','CM1','CM2']
+        ? 'primaire' : (grade in ['6e','5e','4e','3e'] ? 'college' : 'lycee') %}
+      <a class="level" data-stage="{{ stage }}"
+        href="{{ path('exercise_catalog', {niveau: grade|lower}) }}"
+        {% if selectedLevel == grade|lower %}aria-current="page"{% endif %}>{{ grade }}</a>
+    {% endfor %}
+    <a class="level" href="{{ path('exercise_catalog', {niveau: 'tous'}) }}"
+      {% if selectedLevel == 'tous' %}aria-current="page"{% endif %}>Tous les niveaux</a>
+  </nav>
+  <p class="muted">Pour changer de difficulté ou essayer une classe supérieure, choisis son onglet.
+    Les résultats obtenus pour chaque niveau restent enregistrés dans le profil sélectionné.</p>
+  <section class="grid" aria-label="Catalogue des exercices">
+    {% for slug, exercise in exercises %}
+      <a class="card feature-card" href="{{ path('exercise_play', {slug: slug}) }}">
+        <span class="symbol" aria-hidden="true">{{ exercise.icon }}</span>
+        <div><span class="tag">{{ exercise.level }} · {{ exercise.duration }} min</span></div>
+        <h2>{{ exercise.title }}</h2>
+        {% if activeLearner is not null %}
+          {% set model = modelStates[slug]|default(null) %}
+          {% if model is not null %}
+            <span class="challenge-state" data-state="{{ model.state }}">{{ model.label }}</span>
+          {% endif %}
+        {% endif %}
+        <p>{{ exercise.subject }} — {{ exercise.skill }}</p>
+        <span class="cta">Commencer →</span>
+      </a>
+    {% endfor %}
+  </section>
+  <div class="legacy">
+    <strong>Défi précédent :</strong>
+    <a href="{{ path('exercise_crystals') }}">Le mystère des cristaux</a>.
+    Il reste disponible dans cette première version.
+  </div>
+  <p class="muted">{{ progressUnavailable ? 'La sauvegarde des résultats est actuellement indisponible.' : (activeLearner is not null
+      ? 'Les résultats sont enregistrés pour l’élève choisi. Les minutes de loisirs dépendent du barème familial.'
+      : 'La progression reste provisoire dans ce navigateur, sans minutes de loisirs.') }}</p>
+</main>
+{% include 'components/_site_footer.html.twig' %}
+</body>
+</html>

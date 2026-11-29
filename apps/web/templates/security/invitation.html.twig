@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Inscription sur invitation — Logique Progressive</title>
+  <meta name="theme-color" content="#1E2E5A">
+  <link rel="icon" href="/assets/logique-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/brand.css?v=20261128">
+</head>
+<body>
+{% include 'components/_site_header.html.twig' %}
+<main id="contenu" class="site-main page-invitation">
+  <p><a href="{{ path('app_home') }}">← Accueil</a></p>
+  <section class="card">
+    <h1>Créer un compte responsable</h1>
+    <p class="muted">Vous avez reçu une invitation privée pour accéder à Logique Progressive.</p>
+    {% if mode == 'shared' %}
+      <p class="info">Vous demandez à rejoindre une <strong>famille existante</strong>.
+        Votre compte restera inactif jusqu'à ce que le responsable qui vous invite
+        confirme votre inscription. Après son approbation, vous pourrez consulter les
+        profils élèves de cette famille.</p>
+    {% else %}
+      <p class="info">Vous allez créer votre <strong>propre espace famille indépendant</strong>,
+        sans accès aux profils de la famille qui vous invite.</p>
+    {% endif %}
+
+    {% if error is not null %}
+      <p class="error" role="alert">{{ error }}</p>
+    {% endif %}
+
+    <form method="post" action="{{ path('app_invitation_registration', {'token': token}) }}">
+      <input type="hidden" name="_csrf_token"
+        value="{{ csrf_token(csrf_id) }}">
+      <label for="login">Identifiant choisi</label>
+      <input id="login" name="login" type="text" minlength="3" maxlength="40"
+        pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" autocomplete="username" required
+        autocapitalize="off" spellcheck="false">
+      <label for="password">Mot de passe (12 caractères minimum)</label>
+      <input id="password" name="password" type="password" minlength="12"
+        maxlength="1024" autocomplete="new-password" required>
+      <label for="password-confirmation">Confirmer le mot de passe</label>
+      <input id="password-confirmation" name="password_confirmation" type="password"
+        minlength="12" maxlength="1024" autocomplete="new-password" required>
+      <button type="submit">Créer mon compte</button>
+    </form>
+    <p class="muted">Le lien fonctionne une seule fois et pendant sept jours.
+      Aucun compte administrateur n'est créé par cette inscription.</p>
+  </section>
+</main>
+{% include 'components/_site_footer.html.twig' %}
+</body>
+</html>
