@@ -28,14 +28,9 @@
       <a href="{{ path('app_family') }}">Sélectionner un élève</a>.</p>
   {% endif %}
   {% if progressUnavailable %}
-    <section class="recommend" role="status">
-      <strong>Progression temporairement indisponible.</strong>
-      Les résultats enregistrés ne peuvent pas être consultés actuellement.
-      Aucune remise à zéro ni modification des données n'a été effectuée.
-      <a href="{{ path('exercise_catalog') }}">Revenir aux exercices</a>.
-    </section>
-  {% else %}
-  <p class="stat">{{ progress.count }} {{ progress.count == 1 ? 'exercice comptabilisé' : 'exercices comptabilisés' }}</p>
+    <section class="recommend" role="status"><strong>Progression temporairement indisponible.</strong> Les résultats enregistrés ne peuvent pas être consultés actuellement. Aucune modification des données n'a été effectuée.</section>
+  {% endif %}
+  <p class="stat">{{ progressUnavailable ? '—' : progress.count }} {{ progress.count == 1 ? 'exercice comptabilisé' : 'exercices comptabilisés' }}</p>
   <p class="muted">Ce tableau de bord suit quatre familles de compétences {{ activeLearner is not null ? 'enregistrées pour ce profil' : 'dans la session en cours' }}. Les paliers ne constituent pas une certification scolaire.</p>
   <section class="grid" aria-label="Progression par compétence">
     {% for group in progress.groups %}
@@ -54,7 +49,7 @@
   <p class="muted">🏅 <a href="{{ path('exercise_badges') }}">Découvrir les badges à gagner par spécialité</a>.
     Les minutes de loisirs sont comptabilisées séparément selon le barème de chaque élève.</p>
   <p class="muted"><strong>Les aides diminuent avec la maîtrise :</strong> palier 1 = quatre questions guidées ; palier 2 = trois questions ; palier 3 = deux questions finales, sans demander les étapes intermédiaires. Le score reste sur 5 étoiles et la correction explique toujours le chemin complet.</p>
-  {% if suggestedSlug is not null %}
+  {% if not progressUnavailable and suggestedSlug is not null %}
     <section class="recommend">
       <strong>Prochain exercice suggéré :</strong> {{ suggested.title }}.
       <p><a class="button" href="{{ path('exercise_play', {slug: suggestedSlug}) }}">Essayer ce défi</a></p>
@@ -63,7 +58,6 @@
   <p class="muted">{{ activeLearner is not null
       ? 'Ces résultats sont conservés dans le profil élève. Le crédit de minutes dépend des réglages parentaux.'
       : 'Les résultats de découverte peuvent disparaître avec la session et ne rapportent aucune minute.' }}</p>
-  {% endif %>
 </main>
 {% include 'components/_site_footer.html.twig' %}
 </body>
