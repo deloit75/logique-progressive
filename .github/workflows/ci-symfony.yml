@@ -3,6 +3,7 @@ name: Verification Symfony et authentification
 on:
   push:
     branches:
+      - main
       - feature/bootstrap-symfony
     paths:
       - apps/web/**
