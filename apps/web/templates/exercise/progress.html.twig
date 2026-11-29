@@ -17,7 +17,9 @@
   <h1>Ma progression</h1>
   <p class="muted"><a href="{{ path('exercise_daily') }}">🧭 Parcours du jour</a>
     · <a href="{{ path('exercise_history') }}">Historique de mes essais</a></p>
-  {% if activeLearner is not null %}
+  {% if contextUnavailable %}
+    <section class="recommend" role="status"><strong>Profil temporairement inaccessible.</strong> Aucun résultat personnel ne peut être affiché. Aucune donnée n'a été remise à zéro.</section>
+  {% elseif activeLearner is not null %}
     <p class="recommend" role="status">🎒 Progression durable de
       <strong>{{ activeLearner.display_name }}</strong>
       · <a href="{{ path(studentMode ? 'app_student_dashboard' : 'app_family_learner',
@@ -27,7 +29,10 @@
     <p class="recommend">Mode découverte : résultats limités à cette session.
       <a href="{{ path('app_family') }}">Sélectionner un élève</a>.</p>
   {% endif %}
-  <p class="stat">{{ progress.count }} {{ progress.count == 1 ? 'exercice comptabilisé' : 'exercices comptabilisés' }}</p>
+  {% if progressUnavailable %}
+    <section class="recommend" role="status"><strong>Progression temporairement indisponible.</strong> Les résultats enregistrés ne peuvent pas être consultés actuellement. Aucune modification des données n'a été effectuée.</section>
+  {% endif %}
+  <p class="stat">{{ progressUnavailable ? '—' : progress.count }} {{ progress.count == 1 ? 'exercice comptabilisé' : 'exercices comptabilisés' }}</p>
   <p class="muted">Ce tableau de bord suit quatre familles de compétences {{ activeLearner is not null ? 'enregistrées pour ce profil' : 'dans la session en cours' }}. Les paliers ne constituent pas une certification scolaire.</p>
   <section class="grid" aria-label="Progression par compétence">
     {% for group in progress.groups %}
@@ -46,7 +51,7 @@
   <p class="muted">🏅 <a href="{{ path('exercise_badges') }}">Découvrir les badges à gagner par spécialité</a>.
     Les minutes de loisirs sont comptabilisées séparément selon le barème de chaque élève.</p>
   <p class="muted"><strong>Les aides diminuent avec la maîtrise :</strong> palier 1 = quatre questions guidées ; palier 2 = trois questions ; palier 3 = deux questions finales, sans demander les étapes intermédiaires. Le score reste sur 5 étoiles et la correction explique toujours le chemin complet.</p>
-  {% if suggestedSlug is not null %}
+  {% if not progressUnavailable and suggestedSlug is not null %}
     <section class="recommend">
       <strong>Prochain exercice suggéré :</strong> {{ suggested.title }}.
       <p><a class="button" href="{{ path('exercise_play', {slug: suggestedSlug}) }}">Essayer ce défi</a></p>

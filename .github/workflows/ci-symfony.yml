@@ -111,6 +111,9 @@ jobs:
           test "$code" = 200
           grep -q '12 défis' /tmp/logique-cp.html
           grep -q 'Le train des nombres' /tmp/logique-cp.html
+          code=$(curl --silent --max-time 10 -o /tmp/logique-progression.html -w '%{http_code}' http://127.0.0.1:8098/progression)
+          test "$code" = 200 || { cat /tmp/logique-http.log; exit 1; }
+          grep -q 'Ma progression' /tmp/logique-progression.html
           code=$(curl --silent --max-time 10 -o /tmp/logique-tle.html -w '%{http_code}' 'http://127.0.0.1:8098/exercices?niveau=tle')
           test "$code" = 200
           grep -q '12 défis' /tmp/logique-tle.html
@@ -246,6 +249,9 @@ jobs:
       - name: Prepararer un compte fictif pour les tests HTTP
         working-directory: apps/web
         run: php tests/student_http_fixture.php
+      - name: Diagnostic lecture seule du catalogue et de la progression
+        working-directory: apps/web
+        run: php bin/console app:diagnostic:exercise-pages --no-ansi
       - name: Connexion HTTP réelle de l’élève et interdiction de l’espace parents
         working-directory: apps/web
         run: |
@@ -279,6 +285,14 @@ jobs:
           code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /tmp/eleve-exercices.html -w '%{http_code}' http://127.0.0.1:8099/exercices)
           test "$code" = 200
           grep -q 'Profil sélectionné' /tmp/eleve-exercices.html
+          ! grep -q 'Progression temporairement indisponible' /tmp/eleve-exercices.html || { cat /tmp/eleve-http.log; exit 1; }
+          code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /tmp/eleve-progression.html -w '%{http_code}' http://127.0.0.1:8099/progression)
+          test "$code" = 200 || { cat /tmp/eleve-http.log; exit 1; }
+          grep -q 'Progression durable' /tmp/eleve-progression.html
+          ! grep -q 'Progression temporairement indisponible' /tmp/eleve-progression.html || { cat /tmp/eleve-http.log; exit 1; }
+          code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /tmp/eleve-atelier.html -w '%{http_code}' http://127.0.0.1:8099/exercices/atelier/6e-code)
+          test "$code" = 200 || { cat /tmp/eleve-http.log; exit 1; }
+          grep -q 'Tu travailles pour' /tmp/eleve-atelier.html
           code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /tmp/eleve-parcours.html -w '%{http_code}' http://127.0.0.1:8099/parcours)
           test "$code" = 200
           grep -q 'Mes quatre missions' /tmp/eleve-parcours.html
