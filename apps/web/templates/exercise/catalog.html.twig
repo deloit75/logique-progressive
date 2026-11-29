@@ -39,12 +39,23 @@
     activités différentes, adaptées au niveau et aux essais précédents.
   </section>
   <p class="muted"><a href="{{ path('exercise_badges') }}">🏅 Découvrir les badges de réussite</a></p>
+  {% if progressUnavailable %}
+    <section class="recommend" role="status">
+      <strong>Progression temporairement indisponible.</strong>
+      Le catalogue reste accessible, mais les résultats enregistrés ne peuvent pas être affichés.
+      Les exercices corrigés ne doivent pas être considérés comme sauvegardés tant que cette difficulté persiste.
+    </section>
+  {% elseif insightsUnavailable %}
+    <p class="muted" role="status">Le détail des défis déjà tentés est momentanément indisponible.</p>
+  {% endif %}
+  {% if not progressUnavailable %}
   <section class="progress" aria-label="Progression provisoire">
     <strong>Mon parcours :</strong>
     {{ progress.count }} {{ progress.count == 1 ? 'exercice corrigé' : 'exercices corrigés' }} {{ activeLearner is not null ? 'sauvegardés' : 'dans cette session' }}.
     <a href="{{ path('exercise_progress') }}">Voir ma progression</a>
   </section>
-  {% if progress.count > 0 and suggestedSlug is not null %}
+  {% endif %}
+  {% if not progressUnavailable and progress.count > 0 and suggestedSlug is not null %}
     <section class="recommend">
       <strong>Prochain défi conseillé :</strong>
       <a href="{{ path('exercise_play', {slug: suggestedSlug}) }}">{{ suggested.title }}</a>.
@@ -93,9 +104,11 @@
     <a href="{{ path('exercise_crystals') }}">Le mystère des cristaux</a>.
     Il reste disponible dans cette première version.
   </div>
-  <p class="muted">{{ activeLearner is not null
+  {% if not progressUnavailable %}
+    <p class="muted">{{ activeLearner is not null
       ? 'Les résultats sont enregistrés pour l’élève choisi. Les minutes de loisirs dépendent du barème familial.'
       : 'La progression reste provisoire dans ce navigateur, sans minutes de loisirs.' }}</p>
+  {% endif %>
 </main>
 {% include 'components/_site_footer.html.twig' %}
 </body>
