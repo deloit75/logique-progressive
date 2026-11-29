@@ -282,9 +282,11 @@ jobs:
           code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /tmp/eleve-exercices.html -w '%{http_code}' http://127.0.0.1:8099/exercices)
           test "$code" = 200
           grep -q 'Profil sélectionné' /tmp/eleve-exercices.html
+          ! grep -q 'Progression temporairement indisponible' /tmp/eleve-exercices.html || { cat /tmp/eleve-http.log; exit 1; }
           code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /tmp/eleve-progression.html -w '%{http_code}' http://127.0.0.1:8099/progression)
           test "$code" = 200 || { cat /tmp/eleve-http.log; exit 1; }
           grep -q 'Progression durable' /tmp/eleve-progression.html
+          ! grep -q 'Progression temporairement indisponible' /tmp/eleve-progression.html || { cat /tmp/eleve-http.log; exit 1; }
           code=$(curl -s --max-time 10 -c /tmp/eleve-cookies.txt -b /tmp/eleve-cookies.txt             -o /tmp/eleve-atelier.html -w '%{http_code}' http://127.0.0.1:8099/exercices/atelier/6e-code)
           test "$code" = 200 || { cat /tmp/eleve-http.log; exit 1; }
           grep -q 'Tu travailles pour' /tmp/eleve-atelier.html
