@@ -33,7 +33,21 @@ final class ExerciseController extends AbstractController
         AttemptRepository $attempts,
         LearningInsightsRepository $insights,
     ): Response {
-        $learner = $activeLearner->resolve($request, $this->practitioner());
+        $contextUnavailable = false;
+        try {
+            $contextUnavailable = false;
+        try {
+            $learner = $activeLearner->resolve($request, $this->practitioner());
+        } catch (Throwable $exception) {
+            error_log('[Logique Progressive] Consultation, résolution du profil : '.$exception->getMessage());
+            $contextUnavailable = true;
+            $learner = null;
+        }
+        } catch (Throwable $exception) {
+            error_log('[Logique Progressive] Consultation, résolution du profil : '.$exception->getMessage());
+            $contextUnavailable = true;
+            $learner = null;
+        }
         $grades = GradeChallengeCatalog::GRADES;
         $validLevels = array_map('strtolower', $grades);
         $fallback = $learner !== null ? strtolower((string) $learner['grade_level']) : '6e';
@@ -47,8 +61,8 @@ final class ExerciseController extends AbstractController
         $exercises = $this->forGrade($all, $level);
 
         $stored = $request->getSession()->get(ProgressTracker::SESSION_KEY, []);
-        $progressUnavailable = false;
-        $insightsUnavailable = false;
+        $progressUnavailable = $contextUnavailable;
+        $insightsUnavailable = $contextUnavailable;
         $state = is_array($stored) ? $stored : [];
         if ($learner !== null) {
             try {
@@ -115,6 +129,7 @@ final class ExerciseController extends AbstractController
             'progress' => $progress->overview($state),
             'progressUnavailable' => $progressUnavailable,
             'insightsUnavailable' => $insightsUnavailable,
+            'contextUnavailable' => $contextUnavailable,
             'suggestedSlug' => $suggestedSlug,
             'suggested' => $suggestedSlug === null ? null : $all[$suggestedSlug],
             'activeLearner' => $learner,
@@ -132,7 +147,7 @@ final class ExerciseController extends AbstractController
     ): Response {
         $learner = $activeLearner->resolve($request, $this->practitioner());
         $stored = $request->getSession()->get(ProgressTracker::SESSION_KEY, []);
-        $progressUnavailable = false;
+        $progressUnavailable = $contextUnavailable;
         $state = is_array($stored) ? $stored : [];
         if ($learner !== null) {
             try {
@@ -150,6 +165,7 @@ final class ExerciseController extends AbstractController
         return $this->render('exercise/progress.html.twig', [
             'progress' => $tracker->overview($state),
             'progressUnavailable' => $progressUnavailable,
+            'contextUnavailable' => $contextUnavailable,
             'suggestedSlug' => $suggestedSlug,
             'suggested' => $suggestedSlug === null ? null : $all[$suggestedSlug],
             'activeLearner' => $learner,
