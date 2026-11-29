@@ -20,7 +20,9 @@
       Les situations et les nombres changent à chaque essai. Les trois paliers t'aident à gagner en autonomie,
       avec une correction expliquée après chaque défi.</p>
   </section>
-  {% if activeLearner is not null %}
+  {% if contextUnavailable %}
+    <section class="recommend" role="status"><strong>Profil temporairement inaccessible.</strong> Le catalogue reste consultable, mais le rattachement de l'élève et l'enregistrement de ses récompenses ne sont pas garantis.</section>
+  {% elseif activeLearner is not null %}
     <section class="progress" role="status">
       <strong>🎒 Profil sélectionné : {{ activeLearner.display_name }}</strong>
       — classe {{ activeLearner.grade_level }}.
