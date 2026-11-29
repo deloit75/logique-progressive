@@ -17,7 +17,9 @@
   <h1>Ma progression</h1>
   <p class="muted"><a href="{{ path('exercise_daily') }}">🧭 Parcours du jour</a>
     · <a href="{{ path('exercise_history') }}">Historique de mes essais</a></p>
-  {% if activeLearner is not null %}
+  {% if contextUnavailable %}
+    <section class="recommend" role="status"><strong>Profil temporairement inaccessible.</strong> Aucun résultat personnel ne peut être affiché. Aucune donnée n'a été remise à zéro.</section>
+  {% elseif activeLearner is not null %}
     <p class="recommend" role="status">🎒 Progression durable de
       <strong>{{ activeLearner.display_name }}</strong>
       · <a href="{{ path(studentMode ? 'app_student_dashboard' : 'app_family_learner',
