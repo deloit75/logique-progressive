@@ -27,6 +27,14 @@
     <p class="recommend">Mode découverte : résultats limités à cette session.
       <a href="{{ path('app_family') }}">Sélectionner un élève</a>.</p>
   {% endif %}
+  {% if progressUnavailable %}
+    <section class="recommend" role="status">
+      <strong>Progression temporairement indisponible.</strong>
+      Les résultats enregistrés ne peuvent pas être consultés actuellement.
+      Aucune remise à zéro ni modification des données n'a été effectuée.
+      <a href="{{ path('exercise_catalog') }}">Revenir aux exercices</a>.
+    </section>
+  {% else %}
   <p class="stat">{{ progress.count }} {{ progress.count == 1 ? 'exercice comptabilisé' : 'exercices comptabilisés' }}</p>
   <p class="muted">Ce tableau de bord suit quatre familles de compétences {{ activeLearner is not null ? 'enregistrées pour ce profil' : 'dans la session en cours' }}. Les paliers ne constituent pas une certification scolaire.</p>
   <section class="grid" aria-label="Progression par compétence">
@@ -55,6 +63,7 @@
   <p class="muted">{{ activeLearner is not null
       ? 'Ces résultats sont conservés dans le profil élève. Le crédit de minutes dépend des réglages parentaux.'
       : 'Les résultats de découverte peuvent disparaître avec la session et ne rapportent aucune minute.' }}</p>
+  {% endif %>
 </main>
 {% include 'components/_site_footer.html.twig' %}
 </body>
