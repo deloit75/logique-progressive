@@ -249,6 +249,9 @@ jobs:
       - name: Prepararer un compte fictif pour les tests HTTP
         working-directory: apps/web
         run: php tests/student_http_fixture.php
+      - name: Diagnostic lecture seule du catalogue et de la progression
+        working-directory: apps/web
+        run: php bin/console app:diagnostic:exercise-pages --no-ansi
       - name: Connexion HTTP réelle de l’élève et interdiction de l’espace parents
         working-directory: apps/web
         run: |
