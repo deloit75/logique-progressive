@@ -47,12 +47,31 @@ final class ExerciseController extends AbstractController
         $exercises = $this->forGrade($all, $level);
 
         $stored = $request->getSession()->get(ProgressTracker::SESSION_KEY, []);
-        $state = $learner !== null ? $attempts->stateForLearner((int) $learner['id'])
-            : (is_array($stored) ? $stored : []);
+        $progressUnavailable = false;
+        $insightsUnavailable = false;
+        $state = is_array($stored) ? $stored : [];
+        if ($learner !== null) {
+            try {
+                $state = $attempts->stateForLearner((int) $learner['id']);
+            } catch (Throwable $exception) {
+                // Ne pas empêcher de choisir un défi si l'historique est indisponible.
+                // Ne jamais présenter le repli vide comme une progression réelle.
+                error_log('[Logique Progressive] Catalogue, lecture de progression : '.$exception->getMessage());
+                $progressUnavailable = true;
+                $insightsUnavailable = true;
+                $state = [];
+            }
+        }
         $suggestedSlug = $progress->recommend($state, $exercises);
         $modelStates = [];
-        if ($learner !== null) {
-            $snapshot = $insights->forLearner((int) $learner['id']);
+        if ($learner !== null && !$progressUnavailable) {
+            try {
+                $snapshot = $insights->forLearner((int) $learner['id']);
+            } catch (Throwable $exception) {
+                error_log('[Logique Progressive] Catalogue, lecture des statistiques : '.$exception->getMessage());
+                $insightsUnavailable = true;
+                $snapshot = ['models' => []];
+            }
             $gradeFilter = null;
             foreach ($grades as $grade) {
                 if (strtolower($grade) === $level) {
@@ -94,6 +113,8 @@ final class ExerciseController extends AbstractController
             'gradeLevels' => $grades,
             'visibleCount' => count($exercises),
             'progress' => $progress->overview($state),
+            'progressUnavailable' => $progressUnavailable,
+            'insightsUnavailable' => $insightsUnavailable,
             'suggestedSlug' => $suggestedSlug,
             'suggested' => $suggestedSlug === null ? null : $all[$suggestedSlug],
             'activeLearner' => $learner,
@@ -111,14 +132,24 @@ final class ExerciseController extends AbstractController
     ): Response {
         $learner = $activeLearner->resolve($request, $this->practitioner());
         $stored = $request->getSession()->get(ProgressTracker::SESSION_KEY, []);
-        $state = $learner !== null ? $attempts->stateForLearner((int) $learner['id'])
-            : (is_array($stored) ? $stored : []);
+        $progressUnavailable = false;
+        $state = is_array($stored) ? $stored : [];
+        if ($learner !== null) {
+            try {
+                $state = $attempts->stateForLearner((int) $learner['id']);
+            } catch (Throwable $exception) {
+                error_log('[Logique Progressive] Page progression, lecture : '.$exception->getMessage());
+                $progressUnavailable = true;
+                $state = [];
+            }
+        }
         $all = $library->all();
         $grade = $learner !== null ? strtolower((string) $learner['grade_level']) : '6e';
         $suggestedSlug = $tracker->recommend($state, $this->forGrade($all, $grade));
 
         return $this->render('exercise/progress.html.twig', [
             'progress' => $tracker->overview($state),
+            'progressUnavailable' => $progressUnavailable,
             'suggestedSlug' => $suggestedSlug,
             'suggested' => $suggestedSlug === null ? null : $all[$suggestedSlug],
             'activeLearner' => $learner,
