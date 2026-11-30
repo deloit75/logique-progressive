@@ -24,12 +24,25 @@ assertScreen($defaults['enabled'] === false
 $validated = ScreenTimeRepository::validateSettings($defaults);
 assertScreen($validated === $defaults, 'les réglages par défaut ne sont pas valides');
 
+$unlimited = array_replace($defaults, [
+    'enabled' => true,
+    'minutes_3' => 30, 'minutes_4' => 60, 'minutes_5' => 180,
+    'bonus_every' => 25, 'bonus_minutes' => 240,
+    'daily_minutes_cap' => 0, 'daily_exercise_cap' => 0, 'balance_cap' => 0,
+]);
+assertScreen(ScreenTimeRepository::validateSettings($unlimited) === $unlimited,
+    'un parent doit pouvoir definir 3 h, un bonus important et aucun plafond');
+
+$largeDaily = array_replace($unlimited, ['daily_minutes_cap' => 10000]);
+assertScreen(ScreenTimeRepository::validateSettings($largeDaily) === $largeDaily,
+    'plafond quotidien choisi librement par le parent');
+
 $invalid = [
     array_replace($defaults, ['minutes_3' => 6, 'minutes_4' => 4]),
-    array_replace($defaults, ['minutes_5' => 40]),
-    array_replace($defaults, ['bonus_every' => 21]),
-    array_replace($defaults, ['daily_exercise_cap' => 0]),
-    array_replace($defaults, ['daily_minutes_cap' => 999]),
+    array_replace($defaults, ['minutes_5' => -1]),
+    array_replace($defaults, ['bonus_every' => -1]),
+    array_replace($defaults, ['daily_minutes_cap' => -1]),
+    array_replace($defaults, ['daily_minutes_cap' => ScreenTimeRepository::MAX_MINUTES + 1]),
     array_replace($defaults, ['enabled' => 1]),
     array_replace($defaults, ['balance_cap' => -5]),
 ];
@@ -51,6 +64,13 @@ foreach (['lp_screen_rule','lp_screen_wallet','lp_screen_ledger',
     assertScreen(str_contains($sql, $needle), 'protection de base manquante : '.$needle);
 }
 
+$migration004 = file_get_contents(dirname(__DIR__).'/database/migrations/004_unlimited_screen_minutes.sql');
+assertScreen(is_string($migration004)
+    && str_contains($migration004, "'004_unlimited_screen_minutes'")
+    && str_contains($migration004, 'DROP CONSTRAINT chk_screen_rule_caps')
+    && str_contains($migration004, 'MODIFY COLUMN amount_minutes INT'),
+    'migration 004 sans plafonds manquante');
+
 $controller = file_get_contents(dirname(__DIR__).'/src/Controller/ScreenMinutesController.php');
 assertScreen(is_string($controller) && str_contains($controller, "ROLE_PARENT")
     && str_contains($controller, "allowedLearner(")
@@ -63,7 +83,9 @@ assertScreen(is_string($twig)
     && str_contains($twig, "csrf_token('screen_spend_' ~ learner.id)")
     && str_contains($twig, 'screen.rules.enabled')
     && str_contains($twig, 'screen.balance')
-    && str_contains($twig, 'screen.entries'),
+    && str_contains($twig, 'screen.entries')
+    && str_contains($twig, 'screen.limits_ready')
+    && str_contains($twig, '0 = sans plafond'),
     'formulaires, CSRF ou bilan manquants');
 
 $attempts = file_get_contents(dirname(__DIR__).'/src/Persistence/AttemptRepository.php');
@@ -74,4 +96,4 @@ assertScreen(is_string($attempts)
     && str_contains($attempts, '$db->commit();'),
     'crédit non raccordé à la transaction de correction');
 
-echo "OK : barèmes individuels, plafonds, journal, CSRF, migration additive et crédit atomique.\n";
+echo "OK : baremes individuels sans plafonds arbitraires, journal, CSRF et migrations 003/004.\n";

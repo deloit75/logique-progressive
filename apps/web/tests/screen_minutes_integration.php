@@ -63,6 +63,17 @@ foreach ($statements as $statement) {
     }
 }
 assertMinutes($screen->isReady(), 'migration 003 non appliquée');
+assertMinutes(!$screen->limitsReady(), 'migration 004 ne doit pas être présente avant application');
+$upgrade = file_get_contents(dirname(__DIR__).'/database/migrations/004_unlimited_screen_minutes.sql');
+assertMinutes(is_string($upgrade) && $upgrade !== '', 'migration 004 absente');
+$statements = preg_split('/;\\s*(?:\\r?\\n|$)/', $upgrade);
+assertMinutes(is_array($statements), 'migration 004 illisible');
+foreach ($statements as $statement) {
+    if (trim($statement) !== '') {
+        $db->exec($statement);
+    }
+}
+assertMinutes($screen->limitsReady(), 'migration 004 non appliquée');
 $before = $screen->statusForLearner($learner);
 assertMinutes($before['balance'] === 0 && !$before['rules']['enabled'],
     'le barème est actif sans intervention parentale');
@@ -243,5 +254,43 @@ try {
 }
 assertMinutes($screen->statusForLearner($learner)['balance'] === 0,
     'le test bonus ne doit laisser aucun crédit');
+
+// Le parent peut offrir 3 h pour un defi et supprimer tous les plafonds.
+$db->beginTransaction();
+try {
+    $free = ScreenTimeRepository::defaults();
+    $free['enabled'] = true;
+    $free['minutes_3'] = 30;
+    $free['minutes_4'] = 60;
+    $free['minutes_5'] = 180;
+    $free['bonus_every'] = 2;
+    $free['bonus_minutes'] = 180;
+    $free['daily_minutes_cap'] = 0;
+    $free['daily_exercise_cap'] = 0;
+    $free['balance_cap'] = 0;
+    $screen->configureForGuardian($owner, $learner, $free);
+
+    $first = $record('6e-suite');
+    $second = $record('6e-code');
+    $third = $record('6e-formes');
+    assertMinutes($first['result']['earned_minutes'] === 180
+        && $second['result']['earned_minutes'] === 360
+        && $third['result']['earned_minutes'] === 180,
+        'les gains de 3 h ou un bonus de 3 h sont bloques');
+    $status = $screen->statusForLearner($learner);
+    assertMinutes($status['earned_today'] === 720
+        && $status['balance'] === 720 && $status['credited_today'] === 3,
+        'un plafond inattendu a reduit les gains du jour');
+    assertMinutes($screen->spendForGuardian($owner, $learner, 300, 'Loisirs') === 420,
+        'le debit parental de plus de 240 minutes est bloque');
+    $db->rollBack();
+} catch (Throwable $e) {
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
+    throw $e;
+}
+assertMinutes($screen->statusForLearner($learner)['balance'] === 0,
+    'le test sans plafond ne doit laisser aucun credit');
 
 echo "OK : migration 003, barèmes par enfant, bonus, plafonds, anti-rejeu, parents, dépenses et ROLLBACK.\n";

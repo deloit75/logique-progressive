@@ -70,7 +70,7 @@ final class ScreenMinutesController extends AbstractController
                 'balance_cap',
             ] as $field) {
                 $value = $input[$field] ?? null;
-                if (!is_string($value) || !preg_match('/^\d{1,4}$/D', $value)) {
+                if (!is_string($value) || !preg_match('/^\d{1,10}$/D', $value)) {
                     throw new InvalidArgumentException('Valeur numérique incorrecte : '.$field);
                 }
                 $rule[$field] = (int) $value;
@@ -109,7 +109,7 @@ final class ScreenMinutesController extends AbstractController
 
         $raw = $request->request->get('minutes');
         $note = $request->request->get('note', '');
-        if (!is_string($raw) || !preg_match('/^[1-9][0-9]{0,2}$/D', $raw)
+        if (!is_string($raw) || !preg_match('/^[1-9][0-9]{0,9}$/D', $raw)
             || !is_string($note)) {
             $this->addFlash('error', 'Indiquer un nombre de minutes et un motif valides.');
 
