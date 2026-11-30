@@ -51,11 +51,18 @@
         {{ screen.spent_total }} min déclarées utilisées. Le solde ne se réinitialise pas chaque nuit.</p>
     </section>
 
+    {% if not screen.limits_ready %}
+    <section class="card" role="status">
+      <h2>Évolution de la base nécessaire</h2>
+      <p>La migration 004 doit être appliquée pour supprimer les limites imposées aux gains.
+        Le solde et l'historique restent accessibles pendant cette opération.</p>
+    </section>
+    {% else %}
     <section class="card">
       <h2>Régler le barème individuel</h2>
-      <p class="muted">Les minutes sont calculées uniquement après une correction enregistrée pour
-        ce profil. Les étoiles 0, 1 et 2 ne rapportent aucune minute.
-        Chaque type d'exercice ne peut rapporter qu'une fois par jour.</p>
+      <p class="muted">Le parent fixe librement les gains, bonus et plafonds.
+        Une journée peut rapporter 180 minutes (3 h), davantage, ou ne comporter aucun plafond.
+        Les étoiles 0, 1 et 2 ne rapportent aucune minute. Chaque type d'exercice ne rapporte qu'une fois par jour.</p>
       <form method="post" action="{{ path('app_family_screen_rules', {'learnerId': learner.id}) }}">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('screen_rules_' ~ learner.id) }}">
         <label class="choice">
@@ -65,44 +72,47 @@
         <div class="grid screen-rules-grid">
           <div>
             <label for="minutes-3">Exercice à 3 étoiles : minutes gagnées</label>
-            <input id="minutes-3" name="minutes_3" type="number" min="0" max="30" step="1"
+            <input id="minutes-3" name="minutes_3" type="number" min="0" step="1"
               value="{{ screen.rules.minutes_3 }}" required>
           </div>
           <div>
             <label for="minutes-4">Exercice à 4 étoiles : minutes gagnées</label>
-            <input id="minutes-4" name="minutes_4" type="number" min="0" max="30" step="1"
+            <input id="minutes-4" name="minutes_4" type="number" min="0" step="1"
               value="{{ screen.rules.minutes_4 }}" required>
           </div>
           <div>
             <label for="minutes-5">Exercice à 5 étoiles : minutes gagnées</label>
-            <input id="minutes-5" name="minutes_5" type="number" min="0" max="30" step="1"
+            <input id="minutes-5" name="minutes_5" type="number" min="0" step="1"
               value="{{ screen.rules.minutes_5 }}" required>
           </div>
           <div>
             <label for="bonus-every">Bonus tous les N exercices récompensés avec 4 ou 5 étoiles</label>
-            <input id="bonus-every" name="bonus_every" type="number" min="0" max="20" step="1"
+            <input id="bonus-every" name="bonus_every" type="number" min="0" step="1"
               value="{{ screen.rules.bonus_every }}" required>
             <p class="muted small">0 = aucun bonus. Le compteur recommence chaque jour.</p>
           </div>
           <div>
             <label for="bonus-minutes">Minutes de bonus</label>
-            <input id="bonus-minutes" name="bonus_minutes" type="number" min="0" max="60" step="1"
+            <input id="bonus-minutes" name="bonus_minutes" type="number" min="0" step="1"
               value="{{ screen.rules.bonus_minutes }}" required>
           </div>
           <div>
-            <label for="daily-cap">Maximum de minutes gagnables par jour</label>
-            <input id="daily-cap" name="daily_minutes_cap" type="number" min="0" max="180" step="1"
+            <label for="daily-cap">Plafond de minutes gagnées par jour</label>
+            <input id="daily-cap" name="daily_minutes_cap" type="number" min="0" step="1"
               value="{{ screen.rules.daily_minutes_cap }}" required>
+            <p class="muted small">0 = sans plafond de minutes par jour.</p>
           </div>
           <div>
-            <label for="exercise-cap">Maximum de types d'exercices rémunérés par jour</label>
-            <input id="exercise-cap" name="daily_exercise_cap" type="number" min="1" max="20" step="1"
+            <label for="exercise-cap">Plafond de types d'exercices rémunérés par jour</label>
+            <input id="exercise-cap" name="daily_exercise_cap" type="number" min="0" step="1"
               value="{{ screen.rules.daily_exercise_cap }}" required>
+            <p class="muted small">0 = sans plafond de nombre de défis. Un même modèle reste rémunéré une seule fois par jour.</p>
           </div>
           <div>
             <label for="balance-cap">Plafond du solde disponible (minutes)</label>
-            <input id="balance-cap" name="balance_cap" type="number" min="10" max="1440" step="1"
+            <input id="balance-cap" name="balance_cap" type="number" min="0" step="1"
               value="{{ screen.rules.balance_cap }}" required>
+            <p class="muted small">0 = réserve sans plafond.</p>
           </div>
         </div>
         <label class="choice">
@@ -124,9 +134,9 @@
         Cette opération est réservée aux responsables du foyer et figure dans le journal.</p>
       <form method="post" action="{{ path('app_family_screen_spend', {'learnerId': learner.id}) }}">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('screen_spend_' ~ learner.id) }}">
-        <label for="spend-minutes">Minutes utilisées (1 à 240 par opération)</label>
-        <input id="spend-minutes" name="minutes" type="number" min="1" max="240" step="1"
-          maxLength="3" required>
+        <label for="spend-minutes">Minutes utilisées</label>
+        <input id="spend-minutes" name="minutes" type="number" min="1" step="1"
+          required>
         <label for="spend-note">Motif ou activité (facultatif)</label>
         <input id="spend-note" name="note" type="text" maxlength="140"
           placeholder="Ex. : jeu sur l'ordinateur">
@@ -135,6 +145,8 @@
       <p class="muted small">Le solde ne peut jamais être négatif. Ce suivi ne remplace pas
         le contrôle parental qui limite effectivement la durée sur un appareil.</p>
     </section>
+
+    {% endif %}
 
     <section class="card">
       <h2>Historique des mouvements</h2>
