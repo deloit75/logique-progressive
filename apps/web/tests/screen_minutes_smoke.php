@@ -16,10 +16,11 @@ function assertScreen(bool $ok, string $reason): void
 $defaults = ScreenTimeRepository::defaults();
 assertScreen($defaults['enabled'] === false
     && $defaults['daily_minutes_cap'] <= 60
-    && $defaults['daily_exercise_cap'] <= 10
+    && $defaults['daily_exercise_cap'] === 0
+    && $defaults['balance_cap'] === 0
     && $defaults['minutes_3'] <= $defaults['minutes_4']
     && $defaults['minutes_4'] <= $defaults['minutes_5'],
-    'un barème doit être inactif et plafonné par défaut');
+    'barème inactif, cagnotte et nombre de défis sans plafond par défaut');
 
 $validated = ScreenTimeRepository::validateSettings($defaults);
 assertScreen($validated === $defaults, 'les réglages par défaut ne sont pas valides');
@@ -84,9 +85,18 @@ assertScreen(is_string($twig)
     && str_contains($twig, 'screen.rules.enabled')
     && str_contains($twig, 'screen.balance')
     && str_contains($twig, 'screen.entries')
+    && !str_contains($twig, 'name="daily_exercise_cap"')
+    && !str_contains($twig, 'name="balance_cap"')
     && str_contains($twig, 'screen.limits_ready')
     && str_contains($twig, '0 = sans plafond'),
     'formulaires, CSRF ou bilan manquants');
+
+$repository = file_get_contents(dirname(__DIR__).'/src/Persistence/ScreenTimeRepository.php');
+assertScreen(is_string($repository)
+    && str_contains($repository, "\$base['daily_exercise_cap'] = 0;")
+    && str_contains($repository, "\$base['balance_cap'] = 0;")
+    && !str_contains($repository, "Plafond d’exercices du jour"),
+    'les anciens plafonds des élèves doivent être inopérants');
 
 $attempts = file_get_contents(dirname(__DIR__).'/src/Persistence/AttemptRepository.php');
 assertScreen(is_string($attempts)
