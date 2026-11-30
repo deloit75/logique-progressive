@@ -23,6 +23,9 @@ use Throwable;
 final class ScreenTimeRepository
 {
     public const MIGRATION = '003_screen_minutes';
+    public const LIMITS_MIGRATION = '004_unlimited_screen_minutes';
+    // Capacité technique des colonnes INT signées du journal, pas un plafond parental.
+    public const MAX_MINUTES = 2147483647;
 
     public function __construct(
         private readonly DatabaseConnection $database,
@@ -35,6 +38,15 @@ final class ScreenTimeRepository
         return (int) $this->database->connect()->query(
             "SELECT COUNT(*) FROM lp_schema_migration
              WHERE version = '003_screen_minutes'"
+        )->fetchColumn() === 1;
+    }
+
+    /** Migration 004 : zéro signifie « sans limite » pour les trois plafonds. */
+    public function limitsReady(): bool
+    {
+        return $this->isReady() && (int) $this->database->connect()->query(
+            "SELECT COUNT(*) FROM lp_schema_migration
+             WHERE version = '004_unlimited_screen_minutes'"
         )->fetchColumn() === 1;
     }
 
@@ -84,14 +96,14 @@ final class ScreenTimeRepository
     }
 
     /**
-     * @return array{ready:bool,rules:array<string,int|bool>,balance:int,earned_total:int,
+     * @return array{ready:bool,limits_ready:bool,rules:array<string,int|bool>,balance:int,earned_total:int,
      * spent_total:int,earned_today:int,credited_today:int,entries:list<array<string,mixed>>}
      */
     public function statusForLearner(int $learnerId): array
     {
         $ready = $this->isReady();
         $result = [
-            'ready' => $ready, 'rules' => self::defaults(),
+            'ready' => $ready, 'limits_ready' => $ready && $this->limitsReady(), 'rules' => self::defaults(),
             'balance' => 0, 'earned_total' => 0, 'spent_total' => 0,
             'earned_today' => 0, 'credited_today' => 0, 'entries' => [],
         ];
@@ -144,6 +156,9 @@ final class ScreenTimeRepository
     {
         $this->assertGuardian($guardianId, $learnerId);
         $this->assertReady();
+        if (!$this->limitsReady()) {
+            throw new RuntimeException('Migration 004 nécessaire pour modifier les barèmes.');
+        }
         $settings = self::validateSettings($new);
 
         $db = $this->database->connect();
@@ -251,11 +266,13 @@ final class ScreenTimeRepository
         $day = self::today();
         $this->ensureWallet($db, $learnerId);
         $walletQ = $db->prepare(
-            'SELECT balance_minutes FROM lp_screen_wallet
+            'SELECT balance_minutes,earned_total FROM lp_screen_wallet
              WHERE learner_id=:learner FOR UPDATE'
         );
         $walletQ->execute(['learner' => $learnerId]);
-        $balance = (int) $walletQ->fetchColumn();
+        $wallet = $walletQ->fetch(PDO::FETCH_ASSOC);
+        $balance = (int) $wallet['balance_minutes'];
+        $earnedTotal = (int) $wallet['earned_total'];
 
         $duplicate = $db->prepare(
             "SELECT id FROM lp_screen_ledger
@@ -275,7 +292,9 @@ final class ScreenTimeRepository
         );
         $query->execute(['learner' => $learnerId, 'day' => $day]);
         $daily = $query->fetch(PDO::FETCH_ASSOC);
-        if ((int) $daily['credited'] >= (int) $rules['daily_exercise_cap']) {
+        $limitsReady = $this->limitsReady();
+        $exerciseCap = (int) $rules['daily_exercise_cap'];
+        if ((!$limitsReady || $exerciseCap !== 0) && (int) $daily['credited'] >= $exerciseCap) {
             return ['minutes' => 0, 'balance' => $balance, 'reason' => 'Plafond d’exercices du jour'];
         }
         $bonus = 0;
@@ -285,9 +304,15 @@ final class ScreenTimeRepository
             $bonus = (int) $rules['bonus_minutes'];
         }
 
+        $dailyCap = (int) $rules['daily_minutes_cap'];
+        $balanceCap = (int) $rules['balance_cap'];
         $allowance = min(
-            max(0, (int) $rules['daily_minutes_cap'] - (int) $daily['earned']),
-            max(0, (int) $rules['balance_cap'] - $balance)
+            $limitsReady && $dailyCap === 0
+                ? self::MAX_MINUTES : max(0, $dailyCap - (int) $daily['earned']),
+            $limitsReady && $balanceCap === 0
+                ? self::MAX_MINUTES : max(0, $balanceCap - $balance),
+            max(0, self::MAX_MINUTES - $earnedTotal),
+            max(0, self::MAX_MINUTES - $balance)
         );
         $basePaid = min($base, $allowance);
         $bonusPaid = min($bonus, $allowance - $basePaid);
@@ -330,8 +355,9 @@ final class ScreenTimeRepository
     ): int {
         $this->assertGuardian($guardianId, $learnerId);
         $this->assertReady();
-        if ($minutes < 1 || $minutes > 240) {
-            throw new InvalidArgumentException('Indiquer entre 1 et 240 minutes.');
+        $maxSpend = $this->limitsReady() ? self::MAX_MINUTES : 240;
+        if ($minutes < 1 || $minutes > $maxSpend) {
+            throw new InvalidArgumentException('Nombre de minutes utilisées invalide.');
         }
         $note = trim($note);
         if (mb_strlen($note) > 140) {
@@ -405,23 +431,19 @@ final class ScreenTimeRepository
             }
         }
 
-        foreach (['minutes_3','minutes_4','minutes_5'] as $name) {
-            if ($rules[$name] < 0 || $rules[$name] > 30) {
-                throw new InvalidArgumentException('Chaque résultat rapporte entre 0 et 30 minutes.');
+        // Les limites ne sont pas pédagogiques : bornes techniques du stockage SQL.
+        foreach ([
+            'minutes_3','minutes_4','minutes_5','bonus_every','bonus_minutes',
+            'daily_minutes_cap','daily_exercise_cap','balance_cap',
+        ] as $name) {
+            if ($rules[$name] < 0 || $rules[$name] > self::MAX_MINUTES) {
+                throw new InvalidArgumentException('Nombre hors capacité technique : '.$name);
             }
         }
         if ($rules['minutes_3'] > $rules['minutes_4']
             || $rules['minutes_4'] > $rules['minutes_5']) {
             throw new InvalidArgumentException('Un meilleur résultat ne doit pas rapporter moins.');
         }
-        if ($rules['bonus_every'] < 0 || $rules['bonus_every'] > 20
-            || $rules['bonus_minutes'] < 0 || $rules['bonus_minutes'] > 60
-            || $rules['daily_minutes_cap'] < 0 || $rules['daily_minutes_cap'] > 180
-            || $rules['daily_exercise_cap'] < 1 || $rules['daily_exercise_cap'] > 20
-            || $rules['balance_cap'] < 10 || $rules['balance_cap'] > 1440) {
-            throw new InvalidArgumentException('Plafond ou bonus hors limites.');
-        }
-
         return array_intersect_key($rules, $expected);
     }
 
