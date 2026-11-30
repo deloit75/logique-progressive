@@ -14,12 +14,12 @@ Les énigmes, les étoiles et les badges servent aussi à **engranger des minute
 | 5 étoiles | 5 min | Gain pour un résultat de 5/5 |
 | Bonus toutes les N réussites | 4 | Déclenchement à chaque quatrième exercice **pris en compte** avec 4/5 ou 5/5 étoiles, sur le même jour |
 | Bonus supplémentaire | 5 min | Ajouté au gain de base, sous réserve des plafonds |
-| Plafond de minutes gagnées | 30 min/jour | Arrête les gains à la limite du jour |
-| Plafond d'exercices comptabilisés | 6 types/jour | Évite les essais répétés pour engranger artificiellement des crédits |
-| Plafond du solde disponible | 240 min | La réserve peut être utilisée progressivement sans remise à zéro quotidienne |
+| Plafond de minutes gagnées | 30 min/jour | Réglable librement par le parent ; 0 = aucune limite quotidienne |
+| Plafond d'exercices comptabilisés | 6 types/jour | Réglable librement ; 0 = aucun plafond ; chaque modèle reste unique par jour |
+| Plafond du solde disponible | 240 min | Réglable librement ; 0 = aucune limite du solde disponible |
 | Révisions de niveaux antérieurs | interdites pour les gains | Les activités restent disponibles, notées et gratifiantes en badges, mais elles ne donnent pas de minutes par défaut |
 
-Les notes **0, 1 et 2** ne rapportent aucune minute. Les autres gains sont plafonnés à 30 min par exercice, le bonus à 60 min, le cumul quotidien à 180 min et le solde de réserve configurable à 1440 min au maximum. Le parent choisit les valeurs exactes dans ces bornes. Le gain ne peut pas diminuer quand la note monte.
+Les notes **0, 1 et 2** ne rapportent aucune minute. **Aucun plafond pédagogique ou parental n'est imposé par l'application** : un parent peut choisir par exemple 180 minutes (3 h) pour un exercice, attribuer un bonus supérieur, fixer librement le cumul quotidien ou mettre 0 pour supprimer les limites quotidiennes, de nombre d'exercices et de solde. Les valeurs sont uniquement bornées par la capacité technique des compteurs SQL (INT signé, environ 2,1 milliards de minutes). Les gains pour 3, 4 et 5 étoiles doivent rester croissants ou égaux. Les valeurs 30 min/jour, 6 modèles/jour et 240 min de solde ne sont **que des propositions initiales modifiables**.
 
 **Nombre d'exercices :** un modèle de défi (`template_slug`) ne peut être comptabilisé qu'une seule fois par élève et par date locale (`Europe/Paris`), même si l'on régénère plusieurs variantes ou si le navigateur renvoie le même formulaire. Une note 4 ou 5 est considérée comme une réussite pour la série de bonus. Le compteur de bonus redémarre à zéro chaque jour, **sans pénalité** en cas de jour non travaillé. Un barème « bonus seulement », avec 0 minute de base mais un bonus toutes les N réussites, est permis : les premières réussites comptent alors dans le journal à zéro minute, puis le bonus est versé lorsque le seuil est atteint.
 
@@ -29,7 +29,7 @@ Les notes **0, 1 et 2** ne rapportent aucune minute. Les autres gains sont plafo
 
 - `GET /famille/eleves/{id}/minutes` : barème individuel, solde, minutes du jour et journal des 25 derniers mouvements.
 - `POST /famille/eleves/{id}/minutes/bareme` : enregistrement parental sous CSRF, sans rétroactivité.
-- `POST /famille/eleves/{id}/minutes/utiliser` : le responsable consigne 1 à 240 min de temps de loisir réellement utilisées, avec motif facultatif ; le solde ne peut devenir négatif.
+- `POST /famille/eleves/{id}/minutes/utiliser` : le responsable consigne librement les minutes de loisirs utilisées, dans la limite du solde et de la capacité technique, avec motif facultatif ; le solde ne peut devenir négatif.
 - L'élève connecté voit son **solde** et les gains du jour, mais ne peut pas régler le barème ni débiter ses propres minutes.
 - Le parent peut mettre les gains sur pause ; les minutes déjà engrangées restent disponibles. Les responsables d'un même foyer disposent des mêmes droits, les parents d'autres foyers n'ont aucun accès.
 - Les récompenses sont affectées à la **tentative vérifiée et enregistrée sur le serveur**. Le modèle, la note, les paramètres signés, le jour et l'auteur parental d'une dépense sont archivés.
@@ -43,7 +43,9 @@ Les notes **0, 1 et 2** ne rapportent aucune minute. Les autres gains sont plafo
 - `lp_screen_wallet` : balance cumulée, total gagné, total utilisé, avec une contrainte d'équilibre.
 - `lp_screen_ledger` : mouvements positifs ou nuls liés à une tentative, et mouvements négatifs enregistrés par un parent. Unicités `(attempt_id)` et `(learner_id, credit_day, template_slug)`.
 
-Le marqueur final dans `lp_schema_migration` est `003_screen_minutes`. Le SQL MariaDB DDL **n'est pas transactionnel** : il faut une sauvegarde exploitable, une vérification `app:db:preflight-screen-minutes` sans écriture et une session DBA distincte du compte applicatif. **Ne pas appliquer ni relancer** la migration en cas de tables partielles. Le code sait fonctionner avant migration : tant que 003 est absente, pas de crédit et les fonctionnalités précédentes continuent.
+Le marqueur initial dans `lp_schema_migration` est `003_screen_minutes`. Le script **`004_unlimited_screen_minutes.sql`**, à appliquer séparément après 003, retire les anciens CHECK de plafonds, élargit les colonnes des règles et du journal vers INT, sans supprimer les gains ni les barèmes existants. Une règle historique active avec plafond quotidien 0 (qui empêchait auparavant de gagner des minutes) est mise en pause par précaution, afin que le nouveau sens « 0 = sans plafond » ne l'active pas involontairement ; le parent peut ensuite la réactiver.
+
+Le SQL MariaDB DDL **n'est pas transactionnel** : il faut une sauvegarde exploitable, vérifier `app:db:preflight-screen-limits` **sans écriture**, puis utiliser une session DBA distincte du compte applicatif pour exécuter 004. **Ne pas relancer** la migration si un ALTER échoue : examiner les colonnes et contraintes avant toute réparation. Tant que 004 est absente, l'ancienne banque continue de fonctionner avec les anciens plafonds, et le formulaire de modification est temporairement masqué pour éviter une saisie rejetée par le schéma. Après 004, vérifier à nouveau le préflight, puis activer le barème souhaité pour chaque enfant.
 
 ## Atomicité et confidentialité
 
@@ -54,7 +56,7 @@ Les routes sont réservées aux comptes ROLE_PARENT, contrôlent le rattachement
 ## Tests
 
 - `php tests/screen_minutes_smoke.php` : défauts sûrs, limites, migration et contrôle d'accès.
-- `php tests/screen_minutes_integration.php` : exécuté **uniquement** dans la base MariaDB 10.11 jetable du CI, après migrations 001/002 ; applique 003, vérifie l'activation par le parent, la note, le bonus, l'anti-répétition, les plafonds, l'isolement entre familles, le débit et le ROLLBACK sans conserver d'écritures fictives.
+- `php tests/screen_minutes_integration.php` : exécuté **uniquement** dans la base MariaDB 10.11 jetable du CI, après migrations 001/002 ; applique 003 puis 004, vérifie l'activation par le parent, les bonus élevés, une récompense de 180 minutes, une journée gagnant plus de 3 h, l'absence de plafonds, l'anti-répétition, l'isolement entre familles, le débit et le ROLLBACK sans conserver d'écritures fictives.
 - GitHub Actions : préflight avant/après migration, routes Symfony et interdiction des pages de réglages aux visiteurs anonymes et aux élèves.
 
 ## Étapes futures
