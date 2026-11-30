@@ -247,6 +247,9 @@ jobs:
       - name: Validation finale du schéma des minutes
         working-directory: apps/web
         run: php bin/console app:db:preflight-screen-minutes --no-ansi
+      - name: Vérifier la migration 004 sans écriture
+        working-directory: apps/web
+        run: php bin/console app:db:preflight-screen-limits --no-ansi
       - name: Prepararer un compte fictif pour les tests HTTP
         working-directory: apps/web
         run: php tests/student_http_fixture.php
