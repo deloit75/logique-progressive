@@ -60,9 +60,9 @@
     {% else %}
     <section class="card">
       <h2>Régler le barème individuel</h2>
-      <p class="muted">Le parent fixe librement les gains, bonus et plafonds.
-        Une journée peut rapporter 180 minutes (3 h), davantage, ou ne comporter aucun plafond.
-        Les étoiles 0, 1 et 2 ne rapportent aucune minute. Chaque type d'exercice ne rapporte qu'une fois par jour.</p>
+      <p class="muted">Le parent choisit les gains, les bonus et une éventuelle limite de minutes gagnées par jour.
+        L'enfant peut résoudre autant d'exercices qu'il le souhaite. La cagnotte conserve toutes les minutes acquises, sans expiration.
+        Les étoiles 0, 1 et 2 ne rapportent aucune minute. Un même modèle de défi ne peut rapporter qu'une fois par jour.</p>
       <form method="post" action="{{ path('app_family_screen_rules', {'learnerId': learner.id}) }}">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('screen_rules_' ~ learner.id) }}">
         <label class="choice">
@@ -101,18 +101,6 @@
             <input id="daily-cap" name="daily_minutes_cap" type="number" min="0" step="1"
               value="{{ screen.rules.daily_minutes_cap }}" required>
             <p class="muted small">0 = sans plafond de minutes par jour.</p>
-          </div>
-          <div>
-            <label for="exercise-cap">Plafond de types d'exercices rémunérés par jour</label>
-            <input id="exercise-cap" name="daily_exercise_cap" type="number" min="0" step="1"
-              value="{{ screen.rules.daily_exercise_cap }}" required>
-            <p class="muted small">0 = sans plafond de nombre de défis. Un même modèle reste rémunéré une seule fois par jour.</p>
-          </div>
-          <div>
-            <label for="balance-cap">Plafond du solde disponible (minutes)</label>
-            <input id="balance-cap" name="balance_cap" type="number" min="0" step="1"
-              value="{{ screen.rules.balance_cap }}" required>
-            <p class="muted small">0 = réserve sans plafond.</p>
           </div>
         </div>
         <label class="choice">
