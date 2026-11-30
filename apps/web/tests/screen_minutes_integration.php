@@ -131,11 +131,15 @@ try {
     $rules['bonus_every'] = 2;
     $rules['bonus_minutes'] = 4;
     $rules['daily_minutes_cap'] = 15;
+    // Champs hérités : ces anciennes limites ne doivent plus être appliquées.
     $rules['daily_exercise_cap'] = 3;
     $rules['balance_cap'] = 20;
     $screen->configureForGuardian($owner, $learner, $rules);
     assertMinutes($screen->rulesForLearner($learner)['enabled'],
         'activation parentale non prise en compte');
+    assertMinutes($screen->rulesForLearner($learner)['daily_exercise_cap'] === 0
+        && $screen->rulesForLearner($learner)['balance_cap'] === 0,
+        'les anciens plafonds ne doivent plus etre appliques');
 
     $refused = false;
     try {
@@ -266,9 +270,18 @@ try {
     $free['bonus_every'] = 2;
     $free['bonus_minutes'] = 180;
     $free['daily_minutes_cap'] = 0;
-    $free['daily_exercise_cap'] = 0;
-    $free['balance_cap'] = 0;
+    $free['daily_exercise_cap'] = 1;
+    $free['balance_cap'] = 1;
     $screen->configureForGuardian($owner, $learner, $free);
+
+    // Reproduire un barème conservé en base depuis la migration 004
+    // afin de vérifier qu'il n'impose plus les anciennes limites.
+    $db->prepare('UPDATE lp_screen_rule
+                 SET daily_exercise_cap=1,balance_cap=1 WHERE learner_id=:learner')
+        ->execute(['learner' => $learner]);
+    assertMinutes($screen->rulesForLearner($learner)['daily_exercise_cap'] === 0
+        && $screen->rulesForLearner($learner)['balance_cap'] === 0,
+        'les anciennes limites SQL doivent etre ignorees');
 
     $first = $record('6e-suite');
     $second = $record('6e-code');

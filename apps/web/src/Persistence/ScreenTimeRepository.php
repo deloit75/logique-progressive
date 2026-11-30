@@ -61,8 +61,9 @@ final class ScreenTimeRepository
             'bonus_every' => 4,
             'bonus_minutes' => 5,
             'daily_minutes_cap' => 30,
-            'daily_exercise_cap' => 6,
-            'balance_cap' => 240,
+            // Colonnes héritées du schéma 003, désormais toujours illimitées.
+            'daily_exercise_cap' => 0,
+            'balance_cap' => 0,
             'allow_lower_grades' => false,
         ];
     }
@@ -91,6 +92,9 @@ final class ScreenTimeRepository
             $base[$key] = is_bool($default)
                 ? (bool) $row[$key] : (int) $row[$key];
         }
+        // Les réglages historiques restent en base mais ne limitent plus les gains.
+        $base['daily_exercise_cap'] = 0;
+        $base['balance_cap'] = 0;
 
         return $base;
     }
@@ -159,6 +163,10 @@ final class ScreenTimeRepository
         if (!$this->limitsReady()) {
             throw new RuntimeException('Migration 004 nécessaire pour modifier les barèmes.');
         }
+        // Les anciens champs sont conservés dans le schéma par compatibilité,
+        // sans exposer de limites arbitraires aux parents.
+        $new['daily_exercise_cap'] = 0;
+        $new['balance_cap'] = 0;
         $settings = self::validateSettings($new);
 
         $db = $this->database->connect();
@@ -292,11 +300,9 @@ final class ScreenTimeRepository
         );
         $query->execute(['learner' => $learnerId, 'day' => $day]);
         $daily = $query->fetch(PDO::FETCH_ASSOC);
+        // Aucune limite du nombre de types de défis rémunérés dans la journée.
+        // L'unicité (élève, date, modèle) reste contrôlée juste au-dessus.
         $limitsReady = $this->limitsReady();
-        $exerciseCap = (int) $rules['daily_exercise_cap'];
-        if ((!$limitsReady || $exerciseCap !== 0) && (int) $daily['credited'] >= $exerciseCap) {
-            return ['minutes' => 0, 'balance' => $balance, 'reason' => 'Plafond d’exercices du jour'];
-        }
         $bonus = 0;
         $every = (int) $rules['bonus_every'];
         if ($stars >= 4 && $every > 0
@@ -305,12 +311,9 @@ final class ScreenTimeRepository
         }
 
         $dailyCap = (int) $rules['daily_minutes_cap'];
-        $balanceCap = (int) $rules['balance_cap'];
         $allowance = min(
             $limitsReady && $dailyCap === 0
                 ? self::MAX_MINUTES : max(0, $dailyCap - (int) $daily['earned']),
-            $limitsReady && $balanceCap === 0
-                ? self::MAX_MINUTES : max(0, $balanceCap - $balance),
             max(0, self::MAX_MINUTES - $earnedTotal),
             max(0, self::MAX_MINUTES - $balance)
         );

@@ -66,8 +66,7 @@ final class ScreenMinutesController extends AbstractController
             $rule = [];
             foreach ([
                 'minutes_3', 'minutes_4', 'minutes_5', 'bonus_every',
-                'bonus_minutes', 'daily_minutes_cap', 'daily_exercise_cap',
-                'balance_cap',
+                'bonus_minutes', 'daily_minutes_cap',
             ] as $field) {
                 $value = $input[$field] ?? null;
                 if (!is_string($value) || !preg_match('/^\d{1,10}$/D', $value)) {
@@ -75,6 +74,10 @@ final class ScreenMinutesController extends AbstractController
                 }
                 $rule[$field] = (int) $value;
             }
+            // Colonnes héritées du schéma 003, sans limite effective.
+            // Le parent n'a pas à remplir ces champs.
+            $rule['daily_exercise_cap'] = 0;
+            $rule['balance_cap'] = 0;
             $rule['enabled'] = ($input['enabled'] ?? null) === '1';
             $rule['allow_lower_grades'] = ($input['allow_lower_grades'] ?? null) === '1';
 
