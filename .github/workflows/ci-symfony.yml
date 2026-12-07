@@ -110,7 +110,7 @@ jobs:
           test "$code" = 200
           grep -q '/assets/brand.css' /tmp/logique-home.html
           code=$(curl --silent --max-time 10 -o /tmp/logique-tables.html -w '%{http_code}' 'http://127.0.0.1:8098/exercices/atelier/tables-6e')
-          test "$code" = 200
+          test "$code" = 200 || { cat /tmp/logique-http.log; exit 1; }
           grep -q 'Défi de rapidité' /tmp/logique-tables.html
           grep -q 'tables-clock' /tmp/logique-tables.html
           code=$(curl --silent --max-time 10 -o /tmp/logique-cp.html -w '%{http_code}' 'http://127.0.0.1:8098/exercices?niveau=cp')
@@ -122,7 +122,7 @@ jobs:
           grep -q 'Ma progression' /tmp/logique-progression.html
           code=$(curl --silent --max-time 10 -o /tmp/logique-tle.html -w '%{http_code}' 'http://127.0.0.1:8098/exercices?niveau=tle')
           test "$code" = 200
-          grep -q '12 défis' /tmp/logique-tle.html
+          grep -q '13 défis' /tmp/logique-tle.html
           grep -q 'Les suites géométriques' /tmp/logique-tle.html
           code=$(curl --silent --max-time 10 -o /tmp/logique-play.html -w '%{http_code}' 'http://127.0.0.1:8098/exercices/atelier/tle-cubes')
           test "$code" = 200
