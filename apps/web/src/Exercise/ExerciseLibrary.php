@@ -50,7 +50,7 @@ final class ExerciseLibrary
                 'version' => 1,
                 'icon' => '📚',
             ],
-        ] + AdditionalExercises::all() + GradeChallengeCatalog::all();
+        ] + AdditionalExercises::all() + GradeChallengeCatalog::all() + MultiplicationChallenges::all();
     }
 
     /** @return array<string, mixed>|null */
@@ -72,9 +72,11 @@ final class ExerciseLibrary
             ],
             'enquete-animaux' => $this->generateAnimalParameters(),
             'bibliotheque' => $this->generateLibraryParameters(),
-            default => GradeChallengeCatalog::identify($slug) !== null
-                ? GradeChallengeCatalog::generate($slug, $tier)
-                : AdditionalExercises::generate($slug),
+            default => MultiplicationChallenges::identify($slug) !== null
+                ? MultiplicationChallenges::generate($slug, $tier)
+                : (GradeChallengeCatalog::identify($slug) !== null
+                    ? GradeChallengeCatalog::generate($slug, $tier)
+                    : AdditionalExercises::generate($slug)),
         };
 
         return DifficultyAdjuster::apply($slug, $parameters, $tier);
@@ -91,9 +93,11 @@ final class ExerciseLibrary
             'billets-musee' => $this->buildMuseum($params),
             'enquete-animaux' => $this->buildAnimals($params),
             'bibliotheque' => $this->buildLibrary($params),
-            default => GradeChallengeCatalog::identify($slug) !== null
-                ? GradeChallengeCatalog::build($slug, $params)
-                : AdditionalExercises::build($slug, $params),
+            default => MultiplicationChallenges::identify($slug) !== null
+                ? MultiplicationChallenges::build($slug, $params)
+                : (GradeChallengeCatalog::identify($slug) !== null
+                    ? GradeChallengeCatalog::build($slug, $params)
+                    : AdditionalExercises::build($slug, $params)),
         };
     }
 
