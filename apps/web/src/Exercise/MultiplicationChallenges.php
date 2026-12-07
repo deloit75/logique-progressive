@@ -16,9 +16,9 @@ final class MultiplicationChallenges
     private const GRADES = ['CE1','CE2','CM1','CM2','6e','5e','4e','3e','2de','1re','Tle'];
     private const CODES = ['ce1','ce2','cm1','cm2','6e','5e','4e','3e','2de','1re','tle'];
 
-    /** Limite en secondes. Pas de chronomètre imposé en primaire. */
+    /** Chronomètre facultatif à partir du CM2 ; CE1, CE2 et CM1 en version libre. */
     private const TIME_LIMITS = [
-        '6e' => 180, '5e' => 150, '4e' => 120, '3e' => 105,
+        'CM2' => 240, '6e' => 180, '5e' => 150, '4e' => 120, '3e' => 105,
         '2de' => 90, '1re' => 75, 'Tle' => 60,
     ];
     private const TIME_GRACE_SECONDS = 3;
@@ -54,8 +54,9 @@ final class MultiplicationChallenges
                     ? 'Retrouver rapidement les produits et les facteurs des tables'
                     : 'Mémoriser et retrouver les produits des tables',
                 'duration' => $timed > 0 ? 4 : 5,
-                // Version 2 : 10 réponses obligatoires, contre 4 dans la version 1.
-                'version' => 2,
+                // Version 3 au CM2 : apparition du chrono signé. Les autres
+                // niveaux conservent leurs jetons v2 à dix réponses.
+                'version' => $grade === 'CM2' ? 3 : 2,
                 'question_count' => self::QUESTION_COUNT,
                 'icon' => $timed > 0 ? '⏱️' : '✖️',
                 'time_limit' => $timed,
