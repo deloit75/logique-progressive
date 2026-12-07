@@ -21,6 +21,18 @@ final class ExerciseScaffolder
      */
     public function select(array $allSteps, int $tier): array
     {
+        // Les séries de multiplication valent un défi complet uniquement
+        // après dix calculs : aucun palier ne raccourcit cette série.
+        if (count($allSteps) === MultiplicationChallenges::QUESTION_COUNT) {
+            if (count(array_unique(array_column($allSteps, 'id'))) !== MultiplicationChallenges::QUESTION_COUNT
+                || array_sum(array_column($allSteps, 'weight')) !== MultiplicationChallenges::QUESTION_COUNT
+                || count(array_filter($allSteps, static fn (array $step): bool =>
+                    ($step['weight'] ?? null) === 1 && ($step['type'] ?? null) === 'number'
+                )) !== MultiplicationChallenges::QUESTION_COUNT) {
+                throw new InvalidArgumentException('Série de multiplication invalide.');
+            }
+            return $allSteps;
+        }
         if (count($allSteps) !== 4
             || array_sum(array_map(static fn (array $step): int => (int) $step['weight'], $allSteps)) !== 5) {
             throw new InvalidArgumentException('Exercice incompatible avec les paliers de difficulté.');
