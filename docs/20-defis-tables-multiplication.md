@@ -6,6 +6,12 @@ Ajouter une famille de **11 défis complémentaires**, du CE1 à la terminale, a
 
 Chaque modèle possède un identifiant stable \`tables-<niveau>\` et propose des nombres renouvelés. Les questions restent disponibles et évaluées même lorsque les limites de temps sont dépassées.
 
+## Équivalence avec les problèmes de logique
+
+**Dix multiplications forment un seul défi**, donnant droit au même barème maximal de minutes qu'un problème de logique réussi à cinq étoiles. Le moteur ramène les dix réponses à une note sur cinq : 10/10 = 5 étoiles, 8/10 = 4 étoiles, 6/10 = 3 étoiles. Les récompenses partielles suivent le barème familial existant. Les trois paliers ajustent les nombres sans réduire le nombre de calculs.
+
+Les modèles de tables passent de la version 1 (quatre calculs) à la version 2 (dix calculs). Les anciens jetons signés de la version 1 sont refusés, les tentatives déjà enregistrées sont conservées.
+
 ## Progression pédagogique
 
 | Niveau | Tables / nature des questions | Chronomètre |
@@ -26,7 +32,7 @@ Les défis chronométrés sont **facultatifs** et ne sont pas imposés dans le p
 
 ## Fonctionnement
 
-- Quatre calculs par défi, correspondant aux quatre étapes attendues par le moteur de correction, pour un total de cinq étoiles. Les trois paliers habituels modifient le nombre de questions affichées et les coefficients de difficulté.
+- Dix calculs obligatoires par défi, chacun valant un point brut ; conversion proportionnelle sur cinq étoiles. Les problèmes de logique conservent leurs quatre étapes pondérées. Les trois paliers habituels modifient la difficulté des facteurs, pas la longueur de la série.
 - À partir de la 5e, les questions comprennent aussi un facteur manquant ou une division inverse, pour vérifier la mémorisation plutôt qu'une multiplication mécanique.
 - Le serveur place un horodatage \`start\` **dans les paramètres signés par HMAC** de l'exercice et vérifie l'écoulement de la durée lors du POST. Le compteur JavaScript est purement indicatif et ne décide jamais de la note.
 - En cas de dépassement du délai (avec trois secondes de tolérance technique), la précision est toujours corrigée, mais la note est **au maximum de trois étoiles**. La copie sauvegardée contient la durée et l'indicateur de dépassement.
@@ -37,6 +43,6 @@ Les défis chronométrés sont **facultatifs** et ne sont pas imposés dans le p
 
 Aucune migration MariaDB n'est nécessaire : les défis utilisent les tables existantes de tentatives, compétences et cagnotte. Le nom stable du modèle permet l'audit et la règle anti-répétition. Aucun score ni chronomètre transmis comme champ de formulaire n'est accepté comme autorité.
 
-La CI exécute le test \`multiplication_challenges_smoke.php\`, qui vérifie les 11 niveaux, les réponses, les trois paliers, le renouvellement des questions, la signature des jetons et les conséquences d'un temps dépassé. La CI teste aussi un GET HTTP du défi chronométré de 6e.
+La CI exécute le test \`multiplication_challenges_smoke.php\`, qui vérifie les 11 niveaux, les dix réponses par défi, les trois paliers, la normalisation sur cinq étoiles et le renouvellement des questions, la signature des jetons et les conséquences d'un temps dépassé. La CI teste aussi un GET HTTP du défi chronométré de 6e.
 
 Le but du chronomètre est d'**entraîner la fluidité du calcul**, pas d'empêcher l'accès à la correction ni de pénaliser une classe entière. Les durées et seuils pourront être ajustés à partir des retours pédagogiques.
