@@ -43,6 +43,9 @@ foreach (array_slice(GradeChallengeCatalog::GRADES, 1) as $grade) {
     checkTables(($metadata['supplementary'] ?? null) === $timed,
         'défi chronométré complémentaire : '.$grade);
 
+    checkTables($metadata['version'] === 2
+        && $metadata['question_count'] === MultiplicationChallenges::QUESTION_COUNT,
+        'une série de dix calculs doit être versionnée');
     $variants = [];
     for ($tier = 1; $tier <= 3; ++$tier) {
         for ($i = 0; $i < 25; ++$i) {
@@ -51,20 +54,31 @@ foreach (array_slice(GradeChallengeCatalog::GRADES, 1) as $grade) {
             checkTables($timed === isset($params['start']), 'début signé absent / superflu');
             $exercise = $library->build($slug, $params);
             $steps = $exercise['steps'];
-            checkTables(count($steps) === 4
-                && array_sum(array_column($steps, 'weight')) === 5
+            checkTables(count($steps) === 10
+                && array_sum(array_column($steps, 'weight')) === 10
                 && is_string($exercise['story'])
                 && mb_strlen($exercise['story']) >= 70,
                 'étapes invalides : '.$slug);
 
             $ids = array_column($steps, 'id');
-            checkTables(count(array_unique($ids)) === 4, 'identifiants non uniques');
+            checkTables(count(array_unique($ids)) === 10, 'identifiants non uniques');
             $asked = $scaffolder->select($steps, $tier);
+            checkTables(count($asked) === 10, 'un palier ne doit pas dispenser de calculs');
             $correct = array_column($asked, 'expected', 'id');
             $good = $scorer->grade($asked, $correct);
             $wrong = $scorer->grade($asked, []);
-            checkTables($good['stars'] === 5 && $wrong['stars'] === 0,
+            checkTables($good['stars'] === 5 && $wrong['stars'] === 0
+                && $good['correct_answers'] === 10
+                && $good['total_answers'] === 10,
                 'étoiles invalides : '.$slug);
+            // 8 multiplications correctes = 4 étoiles, 6 = 3.
+            $eight = $correct;
+            unset($eight[$ids[0]], $eight[$ids[1]]);
+            $six = $eight;
+            unset($six[$ids[2]], $six[$ids[3]]);
+            checkTables($scorer->grade($asked, $eight)['stars'] === 4
+                && $scorer->grade($asked, $six)['stars'] === 3,
+                'équivalence dix calculs / cinq étoiles incorrecte');
 
             $signed = $tokens->issue($slug, (int) $metadata['version'], $params);
             checkTables($tokens->verify($signed, $slug, (int) $metadata['version']) === $params,
@@ -81,7 +95,7 @@ foreach (array_slice(GradeChallengeCatalog::GRADES, 1) as $grade) {
                 );
                 checkTables($onTime['stars'] === 5 && !$onTime['time_exceeded']
                     && $late['stars'] === 3 && $late['time_exceeded']
-                    && array_sum(array_column($late['steps'], 'points')) === 5,
+                    && array_sum(array_column($late['steps'], 'points')) === 10,
                     'exactitude et délai incompatibles : '.$slug);
                 $tooLate = $params;
                 unset($tooLate['start']);
@@ -108,4 +122,4 @@ foreach ($daily['slots'] as $slot) {
         'le chrono ne doit pas être imposé au parcours quotidien');
 }
 
-echo "OK : 11 modèles de tables CE1–Tle, 3 paliers, jetons signés, durées serveur et correction.\n";
+echo "OK : 11 modèles de tables, dix calculs par défi, paliers, notes, chrono et sécurité.\n";
