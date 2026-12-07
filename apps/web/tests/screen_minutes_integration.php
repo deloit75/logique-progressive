@@ -9,6 +9,7 @@ use App\Exercise\ExerciseLibrary;
 use App\Exercise\ExerciseScaffolder;
 use App\Exercise\ExerciseScorer;
 use App\Exercise\ExerciseToken;
+use App\Exercise\MultiplicationChallenges;
 use App\Exercise\ProgressTracker;
 use App\Infrastructure\Database\DatabaseConnection;
 use App\Persistence\AccountRepository;
@@ -305,5 +306,63 @@ try {
 }
 assertMinutes($screen->statusForLearner($learner)['balance'] === 0,
     'le test sans plafond ne doit laisser aucun credit');
+
+// Régression : le chrono est validé avant l'enregistrement du score et
+// le crédit des minutes, jamais seulement dans le navigateur.
+$db->beginTransaction();
+try {
+    $limits = ScreenTimeRepository::defaults();
+    $limits['enabled'] = true;
+    $limits['bonus_every'] = 0;
+    $limits['daily_minutes_cap'] = 0;
+    $screen->configureForGuardian($owner, $learner, $limits);
+
+    $slug = 'tables-6e';
+    $metadata = $library->find($slug);
+    assertMinutes(is_array($metadata), 'défi de tables introuvable');
+    $parameters = $library->generateParameters($slug, 1);
+    $parameters['learner'] = $learner;
+    $parameters['grade'] = $grades->forChallenge($slug, $grade);
+    $signed = $tokens->issue($slug, (int) $metadata['version'], $parameters);
+    $steps = $scaffolder->select($library->build($slug, $parameters)['steps'], 1);
+    $answers = array_column($steps, 'expected', 'id');
+    $lateAt = $parameters['start'] + MultiplicationChallenges::timeLimit($slug) + 10;
+    $late = $attempts->record($learner, $slug, $signed, $answers, $lateAt);
+    assertMinutes($late['recorded'] && $late['stars'] === 3
+        && $late['earned_minutes'] === 1,
+        'la persistance doit plafonner à 3 étoiles un chrono dépassé');
+
+    $read = $db->prepare('SELECT stars, assessment_json FROM lp_attempt
+        WHERE learner_id = :learner AND token_hash = :hash');
+    $read->execute(['learner' => $learner, 'hash' => hash('sha256', $signed)]);
+    $saved = $read->fetch(PDO::FETCH_ASSOC);
+    $assessment = is_array($saved) ? json_decode((string) $saved['assessment_json'], true) : null;
+    assertMinutes(is_array($saved) && (int) $saved['stars'] === 3
+        && is_array($assessment) && $assessment['time_exceeded'] === true,
+        'horodatage et score de rapidité non sauvegardés');
+
+    $fresh = $library->generateParameters($slug, 1);
+    $fresh['learner'] = $learner;
+    $fresh['grade'] = $grade;
+    $freshToken = $tokens->issue($slug, (int) $metadata['version'], $fresh);
+    $freshAnswers = array_column(
+        $scaffolder->select($library->build($slug, $fresh)['steps'], 1),
+        'expected', 'id'
+    );
+    $fast = $attempts->record($learner, $slug, $freshToken, $freshAnswers,
+        $fresh['start'] + 10);
+    assertMinutes($fast['recorded'] && $fast['stars'] === 5
+        && $fast['earned_minutes'] === 0,
+        'une seconde version du même modèle ne doit pas générer de minutes');
+
+    $db->rollBack();
+} catch (Throwable $e) {
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
+    throw $e;
+}
+assertMinutes($screen->statusForLearner($learner)['balance'] === 0,
+    'le test de rapidité doit être sans conséquence dans la base');
 
 echo "OK : migration 003, barèmes par enfant, bonus, plafonds, anti-rejeu, parents, dépenses et ROLLBACK.\n";

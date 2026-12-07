@@ -45,7 +45,7 @@ $expected = [
         '$params[\'learner\'] = $learnerId',
         '$params[\'grade\'] = $gradeResolver->forChallenge(',
         '$signedLearner !== $learnerId',
-        '$attempts->record($learnerId, $slug, $token, $answers)',
+        '$attempts->record($learnerId, $slug, $token, $answers, $assessedAt)',
         '$attempts->stateForLearner($learnerId)',
         "isCsrfTokenValid(",
     ],

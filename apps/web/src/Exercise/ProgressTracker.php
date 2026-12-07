@@ -33,7 +33,9 @@ final class ProgressTracker
     /** Famille de competence stable pour la progression persistante. */
     public function groupFor(string $slug): ?string
     {
-        return self::GROUPS[$slug] ?? (GradeChallengeCatalog::identify($slug)['group'] ?? null);
+        return self::GROUPS[$slug]
+            ?? (GradeChallengeCatalog::identify($slug)['group'] ?? null)
+            ?? (MultiplicationChallenges::identify($slug) !== null ? 'calcul' : null);
     }
 
     public function tier(array $state, string $slug): int

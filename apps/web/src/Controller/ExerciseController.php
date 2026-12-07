@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Exercise\ExerciseLibrary;
+use App\Exercise\MultiplicationChallenges;
 use App\Exercise\GradeChallengeCatalog;
 use App\Exercise\ExerciseGradeResolver;
 use App\Persistence\AttemptRepository;
@@ -200,6 +201,7 @@ final class ExerciseController extends AbstractController
 
         $error = null;
         $results = null;
+        $assessedAt = null;
         $progressMessage = null;
         $minutesMessage = null;
         $token = '';
@@ -251,12 +253,17 @@ final class ExerciseController extends AbstractController
         if ($request->isMethod('POST') && $error === null) {
             $post = $request->request->all();
             $answers = is_array($post['answers'] ?? null) ? $post['answers'] : [];
-            $results = $scorer->grade($askedSteps, $answers);
+            $assessedAt = time();
+            $results = MultiplicationChallenges::assessTiming(
+                $scorer->grade($askedSteps, $answers), $slug, $params, $assessedAt,
+            );
 
             if ($learnerId !== null) {
                 $previousTier = $progress->tier($state, $slug);
                 try {
-                    $record = $attempts->record($learnerId, $slug, $token, $answers);
+                    $record = $attempts->record($learnerId, $slug, $token, $answers, $assessedAt);
+                    // Le score enregistré fait autorité, y compris si le jeton est renvoyé.
+                    $results['stars'] = (int) $record['stars'];
                     $state = $attempts->stateForLearner($learnerId);
                     if ($record['recorded']) {
                         if ((int) ($record['earned_minutes'] ?? 0) > 0) {
@@ -325,6 +332,10 @@ final class ExerciseController extends AbstractController
             'activeLearner' => $learner,
             'studentMode' => $this->getUser() instanceof StudentUser,
             'challengeGrade' => is_string($params['grade'] ?? null) ? $params['grade'] : null,
+            'timeLimit' => MultiplicationChallenges::timeLimit($slug),
+            'timeRemaining' => MultiplicationChallenges::timeLimit($slug) > 0
+                ? max(0, MultiplicationChallenges::timeLimit($slug) - (time() - (int) ($params['start'] ?? time())))
+                : 0,
         ]);
     }
 

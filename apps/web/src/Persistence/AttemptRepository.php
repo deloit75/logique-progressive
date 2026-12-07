@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Persistence;
 
 use App\Exercise\ExerciseLibrary;
+use App\Exercise\MultiplicationChallenges;
 use App\Exercise\ExerciseScaffolder;
 use App\Exercise\ExerciseScorer;
 use App\Exercise\ExerciseToken;
@@ -40,7 +41,7 @@ final class AttemptRepository
      * @param array<string, mixed> $answers
      * @return array{recorded: bool, stars: int, tier: int, earned_minutes: int, credit_reason: string}
      */
-    public function record(int $learnerId, string $slug, string $signedToken, array $answers): array
+    public function record(int $learnerId, string $slug, string $signedToken, array $answers, ?int $assessedAt = null): array
     {
         $metadata = $this->library->find($slug);
         $group = $this->progress->groupFor($slug);
@@ -61,7 +62,10 @@ final class AttemptRepository
         // Ni les etoiles ni les explications ne viennent du navigateur.
         $exercise = $this->library->build($slug, $parameters);
         $askedSteps = $this->scaffolder->select($exercise['steps'], $tier);
-        $assessment = $this->scorer->grade($askedSteps, $answers);
+        $assessment = MultiplicationChallenges::assessTiming(
+            $this->scorer->grade($askedSteps, $answers),
+            $slug, $parameters, $assessedAt ?? time(),
+        );
         $stars = (int) $assessment['stars'];
         $hash = hash('sha256', $signedToken);
 

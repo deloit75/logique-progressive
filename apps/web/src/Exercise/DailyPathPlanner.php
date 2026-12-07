@@ -47,6 +47,9 @@ final class DailyPathPlanner
 
         $offered = [];
         foreach ($this->library->all() as $slug => $metadata) {
+            if ($metadata['supplementary'] ?? false) {
+                continue; // Les révisions chronométrées restent un choix de l'élève.
+            }
             $grades = $metadata['badge_grades'] ?? null;
             if (!is_array($grades)) {
                 $grades = preg_split('/[–—-]/u', (string) ($metadata['level'] ?? ''));

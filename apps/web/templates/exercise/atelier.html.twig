@@ -28,6 +28,30 @@
   <p class="muted"><a href="{{ path('exercise_daily') }}">🧭 Revenir à mon parcours du jour</a></p>
   <p class="muted"><strong>Objectif :</strong> {{ metadata.skill }}.</p>
   <p class="pill">Difficulté · palier {{ tier }} sur 3</p>
+  {% if timeLimit > 0 %}
+    <section class="progress" aria-label="Défi chronométré">
+      <strong>⏱️ Défi de rapidité : {{ timeLimit }} secondes</strong>
+      {% if results is null %}
+        <p>Temps restant indicatif :
+          <strong id="tables-clock" role="timer">{{ timeRemaining }} s</strong>.
+          Le chronomètre commence à l'ouverture du défi et la durée officielle est
+          vérifiée côté serveur lorsque tu corriges tes réponses.
+          Tu peux toujours terminer et voir la correction après la limite.
+        </p>
+      {% else %}
+        <p>
+          {% if results.elapsed_seconds is defined %}
+            Temps écoulé : {{ results.elapsed_seconds }} s.
+          {% endif %}
+          {% if results.time_exceeded|default(false) %}
+            Délai dépassé : les réponses restent corrigées, mais la note est limitée à 3 étoiles.
+          {% else %}
+            Délai respecté pour ce défi.
+          {% endif %}
+        </p>
+      {% endif %}
+    </section>
+  {% endif %}
   <p class="muted">
     {% if tier == 1 %}
       Quatre questions guidées pour construire le raisonnement.
@@ -80,6 +104,10 @@
     <h2>🏆 Mon résultat</h2>
     <p class="stars" aria-label="{{ results.stars }} étoiles sur 5">{% for i in 1..5 %}{{ i <= results.stars ? '★' : '☆' }}{% endfor %}</p>
     <p><strong>{{ results.stars }}/5 étoiles</strong> — tu peux progresser à ton rythme.</p>
+    {% if results.time_exceeded|default(false) %}
+      <p class="muted">Les réponses correctes sont indiquées ci-dessous.
+        Sur ce défi de rapidité, dépasser le délai empêche d'obtenir 4 ou 5 étoiles.</p>
+    {% endif %}
     {% if minutesMessage %}
       <p class="notice" role="status">{{ minutesMessage }}</p>
     {% endif %}
@@ -125,5 +153,22 @@
       : 'Mode découverte : résultats provisoires, sans attribution de minutes de loisirs.' }}</p>
 </main>
 {% include 'components/_site_footer.html.twig' %}
+{% if timeLimit > 0 and results is null %}
+<script>
+  (() => {
+    const clock = document.getElementById('tables-clock');
+    if (!clock) return;
+    const initialSeconds = {{ timeRemaining }};
+    const started = performance.now();
+    const update = () => {
+      const remaining = Math.max(0,
+        initialSeconds - Math.floor((performance.now() - started) / 1000));
+      clock.textContent = remaining > 0 ? remaining + ' s' : 'Temps écoulé';
+    };
+    update();
+    setInterval(update, 1000);
+  })();
+</script>
+{% endif %}
 </body>
 </html>
