@@ -25,8 +25,8 @@ $catalog = $library->all();
 $new = GradeChallengeCatalog::all();
 
 if (count($grades) !== 12 || count($modes) !== 12 || count($new) !== 144
-    || count($catalog) !== 152) {
-    throw new RuntimeException('Bibliothèque : 144 nouveaux défis et 8 anciens attendus.');
+    || count($catalog) !== 163) {
+    throw new RuntimeException('Bibliothèque : 144 défis scolaires, 8 anciens et 11 révisions des tables attendus.');
 }
 
 $groupCounts = [];
