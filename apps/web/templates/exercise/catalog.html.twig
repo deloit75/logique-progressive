@@ -16,9 +16,10 @@
   <section class="page-heading">
     <p class="eyebrow">Bibliothèque de défis · du CP à la terminale</p>
     <h1>Choisis ton défi</h1>
-    <p class="muted">Douze nouvelles aventures par classe : logique, calcul, données et géométrie.
-      Les situations et les nombres changent à chaque essai. Les trois paliers t'aident à gagner en autonomie,
-      avec une correction expliquée après chaque défi.</p>
+    <p class="muted">Douze aventures par classe : logique, calcul, données et géométrie,
+      plus des défis de révision des tables de multiplication à partir du CE1.
+      Au collège et au lycée, les révisions deviennent des défis chronométrés complémentaires.
+      Les situations changent à chaque essai et la correction explique les résultats.</p>
   </section>
   {% if contextUnavailable %}
     <section class="recommend" role="status"><strong>Profil temporairement inaccessible.</strong> Le catalogue reste consultable, mais le rattachement de l'élève et l'enregistrement de ses récompenses ne sont pas garantis.</section>
@@ -82,7 +83,8 @@
     {% for slug, exercise in exercises %}
       <a class="card feature-card" href="{{ path('exercise_play', {slug: slug}) }}">
         <span class="symbol" aria-hidden="true">{{ exercise.icon }}</span>
-        <div><span class="tag">{{ exercise.level }} · {{ exercise.duration }} min</span></div>
+        <div><span class="tag">{{ exercise.level }} · {{ exercise.duration }} min</span>
+        {% if exercise.time_limit|default(0) > 0 %}<span class="tag">Chrono {{ exercise.time_limit }} s</span>{% endif %}</div>
         <h2>{{ exercise.title }}</h2>
         {% if activeLearner is not null %}
           {% set model = modelStates[slug]|default(null) %}
