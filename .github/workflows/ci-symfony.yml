@@ -40,6 +40,7 @@ jobs:
         run: |
           php tests/exercises_smoke.php
           php tests/grade_catalog_smoke.php
+          php tests/multiplication_challenges_smoke.php
           php tests/daily_path_smoke.php
           php tests/screen_minutes_smoke.php
           php tests/progression_smoke.php
@@ -108,6 +109,10 @@ jobs:
           code=$(curl --silent --max-time 5 -o /tmp/logique-home.html -w '%{http_code}' http://127.0.0.1:8098/)
           test "$code" = 200
           grep -q '/assets/brand.css' /tmp/logique-home.html
+          code=$(curl --silent --max-time 10 -o /tmp/logique-tables.html -w '%{http_code}' 'http://127.0.0.1:8098/exercices/atelier/tables-6e')
+          test "$code" = 200
+          grep -q 'Défi de rapidité' /tmp/logique-tables.html
+          grep -q 'tables-clock' /tmp/logique-tables.html
           code=$(curl --silent --max-time 10 -o /tmp/logique-cp.html -w '%{http_code}' 'http://127.0.0.1:8098/exercices?niveau=cp')
           test "$code" = 200
           grep -q '12 défis' /tmp/logique-cp.html
