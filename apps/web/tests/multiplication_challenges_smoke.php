@@ -38,14 +38,26 @@ foreach (array_slice(GradeChallengeCatalog::GRADES, 1) as $grade) {
         'identifiant ou niveau incorrect : '.$grade);
     checkTables($tracker->groupFor($slug) === 'calcul', 'compétence calcul : '.$slug);
     $limit = MultiplicationChallenges::timeLimit($slug);
-    $timed = array_search($grade, GradeChallengeCatalog::GRADES, true) >= 5;
+    // CE1, CE2 et CM1 libres ; CM2 et niveaux superieurs chronometres.
+    $timed = array_search($grade, GradeChallengeCatalog::GRADES, true) >= 4;
     checkTables(($limit > 0) === $timed, 'chronomètre par niveau : '.$grade);
     checkTables(($metadata['supplementary'] ?? null) === $timed,
         'défi chronométré complémentaire : '.$grade);
 
-    checkTables($metadata['version'] === 2
+    checkTables($metadata['version'] === ($grade === 'CM2' ? 3 : 2)
         && $metadata['question_count'] === MultiplicationChallenges::QUESTION_COUNT,
         'une série de dix calculs doit être versionnée');
+    checkTables(($metadata['time_limit'] ?? -1) === $limit,
+        'chronomètre incohérent dans le catalogue : '.$grade);
+    if ($grade === 'CM2') {
+        checkTables($limit === 240 && ($metadata['supplementary'] ?? null) === true,
+            'CM2 doit proposer 10 calculs chronométrés en 4 minutes');
+    } elseif ($grade === '5e') {
+        checkTables($limit === 150, '5e doit conserver le chrono de 2 min 30');
+    } elseif (in_array($grade, ['CE1','CE2','CM1'], true)) {
+        checkTables($limit === 0 && ($metadata['supplementary'] ?? null) === false,
+            'la version libre ne doit pas imposer de chrono en '.$grade);
+    }
     $variants = [];
     for ($tier = 1; $tier <= 3; ++$tier) {
         for ($i = 0; $i < 25; ++$i) {

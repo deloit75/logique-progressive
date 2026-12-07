@@ -113,6 +113,17 @@ jobs:
           test "$code" = 200 || { cat /tmp/logique-http.log; exit 1; }
           grep -q 'Défi de rapidité' /tmp/logique-tables.html
           grep -q 'tables-clock' /tmp/logique-tables.html
+          # Les modes choisis par niveau doivent aussi fonctionner en HTTP :
+          # dix opérations libres en CE1 et un chrono signé dès le CM2.
+          code=$(curl --silent --max-time 10 -o /tmp/logique-tables-ce1.html -w '%{http_code}' 'http://127.0.0.1:8098/exercices/atelier/tables-ce1')
+          test "$code" = 200
+          grep -Fq 'answers[tablej]' /tmp/logique-tables-ce1.html
+          if grep -q 'tables-clock' /tmp/logique-tables-ce1.html; then exit 1; fi
+          code=$(curl --silent --max-time 10 -o /tmp/logique-tables-cm2.html -w '%{http_code}' 'http://127.0.0.1:8098/exercices/atelier/tables-cm2')
+          test "$code" = 200
+          grep -q 'Défi de rapidité : 240 secondes' /tmp/logique-tables-cm2.html
+          grep -q 'tables-clock' /tmp/logique-tables-cm2.html
+          grep -Fq 'answers[tablej]' /tmp/logique-tables-cm2.html
           code=$(curl --silent --max-time 10 -o /tmp/logique-cp.html -w '%{http_code}' 'http://127.0.0.1:8098/exercices?niveau=cp')
           test "$code" = 200
           grep -q '12 défis' /tmp/logique-cp.html
