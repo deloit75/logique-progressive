@@ -53,7 +53,11 @@
     </section>
   {% endif %}
   <p class="muted">
-    {% if tier == 1 %}
+    {% if metadata.question_count|default(0) == 10 %}
+      Dix calculs forment un défi complet, équivalent à un problème de logique pour
+      le barème de minutes. Chaque bonne réponse compte ; tous les calculs sont proposés,
+      quel que soit ton palier.
+    {% elseif tier == 1 %}
       Quatre questions guidées pour construire le raisonnement.
     {% elseif tier == 2 %}
       Trois questions : la première étape est à retrouver sans aide.
@@ -104,6 +108,10 @@
     <h2>🏆 Mon résultat</h2>
     <p class="stars" aria-label="{{ results.stars }} étoiles sur 5">{% for i in 1..5 %}{{ i <= results.stars ? '★' : '☆' }}{% endfor %}</p>
     <p><strong>{{ results.stars }}/5 étoiles</strong> — tu peux progresser à ton rythme.</p>
+    {% if metadata.question_count|default(0) == 10 %}
+      <p><strong>{{ results.correct_answers }}/10 multiplications réussies.</strong>
+        La série complète compte comme un seul défi pour les récompenses.</p>
+    {% endif %}
     {% if results.time_exceeded|default(false) %}
       <p class="muted">Les réponses correctes sont indiquées ci-dessous.
         Sur ce défi de rapidité, dépasser le délai empêche d'obtenir 4 ou 5 étoiles.</p>

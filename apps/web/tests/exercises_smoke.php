@@ -30,9 +30,12 @@ foreach ($library->all() as $slug => $metadata) {
         $perfect = $scorer->grade($steps, $expected);
         $missed = $scorer->grade($steps, []);
 
+        $isTables = str_starts_with($slug, 'tables-');
+        $expectedCount = $isTables ? 10 : 4;
+        $expectedPoints = $isTables ? 10 : 5;
         if ($perfect['stars'] !== 5 || $missed['stars'] !== 0
-            || array_sum(array_column($steps, 'weight')) !== 5
-            || count($steps) !== 4) {
+            || array_sum(array_column($steps, 'weight')) !== $expectedPoints
+            || count($steps) !== $expectedCount) {
             throw new RuntimeException("Notation invalide : $slug");
         }
         ++$cases;

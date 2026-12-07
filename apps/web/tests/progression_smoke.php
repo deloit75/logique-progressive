@@ -83,11 +83,15 @@ foreach ($library->all() as $slug => $meta) {
             $exercise = $library->build($slug, $parameters);
             $steps = $exercise['steps'];
             $asked = $scaffolder->select($steps, $tier);
-            $expectedCount = 5 - $tier;
+            $tables = str_starts_with($slug, 'tables-');
+            $expectedCount = $tables ? 10 : 5 - $tier;
+            $expectedPoints = $tables ? 10 : 5;
+            $expectedIds = $tables ? array_column($steps, 'id')
+                : array_slice(array_column($steps, 'id'), -$expectedCount);
 
             if (count($asked) !== $expectedCount
-                || array_sum(array_column($asked, 'weight')) !== 5
-                || array_column($asked, 'id') !== array_slice(array_column($steps, 'id'), -$expectedCount)) {
+                || array_sum(array_column($asked, 'weight')) !== $expectedPoints
+                || array_column($asked, 'id') !== $expectedIds) {
                 throw new RuntimeException("Étapes guidées incorrectes : $slug / $tier");
             }
 

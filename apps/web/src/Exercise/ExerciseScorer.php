@@ -13,7 +13,9 @@ final class ExerciseScorer
      */
     public function grade(array $steps, array $submitted): array
     {
-        $stars = 0;
+        $pointsEarned = 0;
+        $pointsPossible = 0;
+        $correctAnswers = 0;
         $details = [];
 
         foreach ($steps as $step) {
@@ -30,8 +32,13 @@ final class ExerciseScorer
                 default => false,
             };
 
-            $points = $correct ? (int) $step['weight'] : 0;
-            $stars += $points;
+            $weight = (int) $step['weight'];
+            $points = $correct ? $weight : 0;
+            $pointsEarned += $points;
+            $pointsPossible += $weight;
+            if ($correct) {
+                ++$correctAnswers;
+            }
             $details[$step['id']] = [
                 'correct' => $correct,
                 'points' => $points,
@@ -43,7 +50,18 @@ final class ExerciseScorer
             ];
         }
 
-        return ['stars' => $stars, 'steps' => $details];
+        // 4 étapes pondérées à 5 points (logique) ou 10 calculs à 10 points
+        // (tables). Une série de 10 réussites vaut donc un seul défi à 5 étoiles.
+        if (!in_array($pointsPossible, [5, MultiplicationChallenges::QUESTION_COUNT], true)) {
+            throw new \InvalidArgumentException('Barème de notation invalide.');
+        }
+
+        return [
+            'stars' => intdiv($pointsEarned * 5, $pointsPossible),
+            'steps' => $details,
+            'correct_answers' => $correctAnswers,
+            'total_answers' => count($steps),
+        ];
     }
 
     /** Accepte 9:05, 09:05 et 09h05 pour une meme heure. */

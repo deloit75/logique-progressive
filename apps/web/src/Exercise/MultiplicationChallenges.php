@@ -22,6 +22,8 @@ final class MultiplicationChallenges
         '2de' => 90, '1re' => 75, 'Tle' => 60,
     ];
     private const TIME_GRACE_SECONDS = 3;
+    public const QUESTION_COUNT = 10;
+    private const QUESTION_CODES = ['a','b','c','d','e','f','g','h','i','j'];
 
     /** @return array{grade:string,index:int}|null */
     public static function identify(string $slug): ?array
@@ -52,7 +54,9 @@ final class MultiplicationChallenges
                     ? 'Retrouver rapidement les produits et les facteurs des tables'
                     : 'Mémoriser et retrouver les produits des tables',
                 'duration' => $timed > 0 ? 4 : 5,
-                'version' => 1,
+                // Version 2 : 10 réponses obligatoires, contre 4 dans la version 1.
+                'version' => 2,
+                'question_count' => self::QUESTION_COUNT,
                 'icon' => $timed > 0 ? '⏱️' : '✖️',
                 'time_limit' => $timed,
                 // Hors du parcours quotidien imposé au collège et au lycée.
@@ -87,7 +91,7 @@ final class MultiplicationChallenges
         $maxFactor = $rank <= 1 ? 10 : 12;
         $pairs = [];
         $seen = [];
-        while (count($pairs) < 4) {
+        while (count($pairs) < self::QUESTION_COUNT) {
             $left = $tables[random_int(0, count($tables) - 1)];
             $right = random_int($tier === 3 ? 4 : 2, $maxFactor);
             $key = $left.'x'.$right;
@@ -97,14 +101,12 @@ final class MultiplicationChallenges
             $seen[$key] = true;
             $pairs[] = [$left, $right];
         }
-        $parameters = [
-            'alpha' => $pairs[0][0], 'beta' => $pairs[0][1],
-            'gamma' => $pairs[1][0], 'delta' => $pairs[1][1],
-            'epsilon' => $pairs[2][0], 'zeta' => $pairs[2][1],
-            'eta' => $pairs[3][0], 'theta' => $pairs[3][1],
-            'variant' => random_int(0, 3),
-            'tier' => $tier,
-        ];
+        $parameters = ['variant' => random_int(0, 3), 'tier' => $tier];
+        foreach ($pairs as $i => [$left, $right]) {
+            $code = self::QUESTION_CODES[$i];
+            $parameters['left'.$code] = $left;
+            $parameters['right'.$code] = $right;
+        }
         if (self::timeLimit($slug) > 0) {
             // Le début du chrono est signé par ExerciseToken, jamais saisi par le navigateur.
             $parameters['start'] = time();
@@ -122,11 +124,12 @@ final class MultiplicationChallenges
         if ($info === null) {
             throw new InvalidArgumentException('Défi de tables inconnu.');
         }
-        $names = ['alpha','beta','gamma','delta','epsilon','zeta','eta','theta'];
-        foreach ($names as $name) {
-            if (!isset($params[$name]) || !is_int($params[$name])
-                || $params[$name] < 2 || $params[$name] > 12) {
-                throw new InvalidArgumentException('Facteur de multiplication invalide.');
+        foreach (self::QUESTION_CODES as $code) {
+            foreach (['left'.$code, 'right'.$code] as $name) {
+                if (!isset($params[$name]) || !is_int($params[$name])
+                    || $params[$name] < 2 || $params[$name] > 12) {
+                    throw new InvalidArgumentException('Facteur de multiplication invalide.');
+                }
             }
         }
         if (!isset($params['variant']) || !is_int($params['variant'])
@@ -138,17 +141,11 @@ final class MultiplicationChallenges
             throw new InvalidArgumentException('Chronomètre signé manquant.');
         }
 
-        $pairs = [
-            [$params['alpha'], $params['beta']],
-            [$params['gamma'], $params['delta']],
-            [$params['epsilon'], $params['zeta']],
-            [$params['eta'], $params['theta']],
-        ];
-        $ids = ['first','second','third','fourth'];
-        $weights = [1, 1, 1, 2];
         $reverse = $info['index'] >= 5; // facteurs manquants dès la 5e.
         $steps = [];
-        foreach ($pairs as $i => [$left, $right]) {
+        foreach (self::QUESTION_CODES as $i => $code) {
+            $left = $params['left'.$code];
+            $right = $params['right'.$code];
             $product = $left * $right;
             $kind = $reverse ? ($i + $params['variant']) % 3 : 0;
             [$question, $answer, $why] = match ($kind) {
@@ -168,17 +165,19 @@ final class MultiplicationChallenges
                     "$left groupes de $right font $product.",
                 ],
             };
-            $steps[] = GradeSteps::number($ids[$i], $question, $answer, $why, $weights[$i]);
+            $steps[] = GradeSteps::number('table'.$code, $question, $answer, $why);
         }
         $limit = self::timeLimit($slug);
         $story = $limit > 0
-            ? "Révision des tables, niveau {$info['grade']} : quatre calculs ou facteurs à retrouver mentalement. "
+            ? "Révision des tables, niveau {$info['grade']} : dix calculs ou facteurs à retrouver mentalement. "
               ."Pour obtenir les meilleures étoiles, réponds avec exactitude en moins de $limit secondes. "
               .'Le délai est vérifié sur le serveur et non sur ton appareil.'
-            : "Révision des tables, niveau {$info['grade']} : quatre produits à retrouver de tête. "
+            : "Révision des tables, niveau {$info['grade']} : dix produits à retrouver de tête. "
               .'Procède calmement et retrouve les multiplications qui te posent problème ; '
               .'la correction détaillera les produits et les facteurs. Aucun chronomètre imposé.';
-        return GradeSteps::pack($story, $steps);
+        // Dix bonnes réponses valent cinq étoiles, comme un problème de logique.
+        // Le Scaffolder conserve les dix questions à tous les paliers.
+        return ['story' => $story, 'table' => null, 'steps' => $steps];
     }
 
     /**
