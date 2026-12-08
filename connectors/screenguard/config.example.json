@@ -1,0 +1,7 @@
+{
+  "portal": "https://logique.example.org",
+  "screenguard": "http://screengard-server-1:18080",
+  "username": "logique-connect",
+  "password": "REPLACE",
+  "portal_token": "REPLACE"
+}

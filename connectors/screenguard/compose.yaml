@@ -1,0 +1,15 @@
+services:
+  connector:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./config:/config:ro
+      - ./data:/data
+    networks: [screenguard]
+networks:
+  screenguard:
+    external: true
+    name: screengard_default

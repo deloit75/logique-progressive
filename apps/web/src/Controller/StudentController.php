@@ -27,6 +27,7 @@ final class StudentController extends AbstractController
         SchoolBadgeRepository $schoolBadges,
         LearningInsightsRepository $insights,
         ScreenTimeRepository $screenTime,
+        \App\Persistence\ScreenGuardRepository $sg,
     ): Response {
         $user = $this->getUser();
         if (!$user instanceof StudentUser) {
@@ -41,6 +42,8 @@ final class StudentController extends AbstractController
         $id = (int) $profile['id'];
         $response = $this->render('student/dashboard.html.twig', [
             'learner' => $profile,
+            'sg' => $sg->studentStatus($id),
+            'sgRequestId' => bin2hex(random_bytes(16)),
             'progress' => $attempts->progressForLearner($id),
             'learningInsights' => $insights->forLearner($id),
             'screenWallet' => $screenTime->statusForLearner($id),
