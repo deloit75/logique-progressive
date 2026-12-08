@@ -16,7 +16,7 @@ db.execute('PRAGMA synchronous=FULL')
 db.execute('CREATE TABLE IF NOT EXISTS transfers (id TEXT PRIMARY KEY, payload TEXT NOT NULL, state TEXT NOT NULL, remote_id TEXT)')
 db.commit()
 def call(base,path,token=None,body=None):
-    headers={'Accept':'application/json'}
+    headers={'Accept':'application/json','User-Agent':'ScreenGuard-Connect/1.0'}
     if token: headers['Authorization']='Bearer '+token
     if body is not None: headers['Content-Type']='application/json'
     req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers=headers)
