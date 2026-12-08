@@ -20,7 +20,7 @@ final class ScreenGuardRepository
         return (int)$this->query("SELECT COUNT(*) FROM lp_schema_migration WHERE version='005_screenguard_integration'")->fetchColumn()===1;
     }
     private function tx(callable $fn): mixed {
-        $db=$this->db(); $db->beginTransaction();
+        $db=$this->db(); $db->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED'); $db->beginTransaction();
         try { $r=$fn(); $db->commit(); return $r; }
         catch(Throwable $e) { if($db->inTransaction()) $db->rollBack(); throw $e; }
     }
@@ -118,8 +118,15 @@ final class ScreenGuardRepository
             $f=$this->authenticate($token); $day=$this->today();
             $this->query('UPDATE lp_sg_controller SET last_seen=UTC_TIMESTAMP() WHERE family_id=?',[$f]);
             $this->query("UPDATE lp_sg_transfer SET state='cancelled' WHERE family_id=? AND state='pending' AND target_date<>?",[$f,$day]);
-            if($this->controller($f)['enabled']) $this->query("UPDATE lp_sg_transfer SET state='dispatched' WHERE family_id=? AND state='pending' AND target_date=?",[$f,$day]);
-            return $this->query("SELECT id,profile_id,target_date,minutes,state FROM lp_sg_transfer WHERE family_id=? AND state IN ('dispatched','uncertain') ORDER BY created_at,id",[$f])->fetchAll();
+            $fresh=[];
+            if($this->controller($f)['enabled']){
+                $fresh=$this->query("SELECT id FROM lp_sg_transfer WHERE family_id=? AND state='pending' AND target_date=?",[$f,$day])->fetchAll(PDO::FETCH_COLUMN);
+                $this->query("UPDATE lp_sg_transfer SET state='dispatched' WHERE family_id=? AND state='pending' AND target_date=?",[$f,$day]);
+            }
+            $rows=$this->query("SELECT id,profile_id,target_date,minutes,state FROM lp_sg_transfer WHERE family_id=? AND state IN ('dispatched','uncertain') ORDER BY created_at,id",[$f])->fetchAll();
+            foreach($rows as &$row) $row['may_send']=in_array($row['id'],$fresh,true);
+            unset($row);
+            return $rows;
         });
     }
     public function ack(string $token,string $id,string $state,?string $remote): void {

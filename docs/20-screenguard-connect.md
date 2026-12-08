@@ -17,3 +17,5 @@ Désactivation : annule les demandes non distribuées et interdit les nouvelles;
 
 ## Validation attendue
 Tests MariaDB jetable et HTTP : famille non activée, isolation, solde, plafond, double clic, concurrent parent/enfant, acquittement dupliqué, coupure avant et après POST, minuit, révocation, profil absent, reconnexion. Pilote avec un profil de test, vérifier le quota et la propagation agents avant activation familiale. Aucun test sur un profil réel sans accord.
+
+Le champ may_send est vrai uniquement lors de la première distribution. Tout retrait ultérieur est limité au rapprochement, même si le journal local a disparu. Une réponse poll perdue avant réception entraîne donc une opération incertaine plutôt qu'un risque de double crédit. Le connecteur ne doit jamais réutiliser une réponse de distribution ni être lancé simultanément en plusieurs exemplaires. Le port interne par défaut du serveur upstream est 8080, à vérifier sur l'installation.

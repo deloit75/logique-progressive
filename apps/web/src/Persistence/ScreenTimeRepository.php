@@ -384,9 +384,9 @@ final class ScreenTimeRepository
             // Les transferts non acquittés réservent le solde sous le même verrou élève.
             $reserved = 0;
             if ((int) $db->query("SELECT COUNT(*) FROM lp_schema_migration WHERE version='005_screenguard_integration'")->fetchColumn() === 1) {
-                $q = $db->prepare("SELECT COALESCE(SUM(minutes),0) FROM lp_sg_transfer WHERE learner_id=? AND state IN ('pending','dispatched','uncertain')");
+                $q = $db->prepare("SELECT minutes FROM lp_sg_transfer WHERE learner_id=? AND state IN ('pending','dispatched','uncertain') FOR UPDATE");
                 $q->execute([$learnerId]);
-                $reserved = (int) $q->fetchColumn();
+                $reserved = array_sum($q->fetchAll(PDO::FETCH_COLUMN));
             }
             if ($balance - $reserved < $minutes) {
                 throw new InvalidArgumentException('Solde de minutes insuffisant.');

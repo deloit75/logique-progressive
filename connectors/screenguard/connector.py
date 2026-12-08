@@ -50,7 +50,7 @@ def process(t,token):
     matches=[a for a in adjustments if a.get('reason')==reason]
     if len(matches)==1 and matches[0]['target_date']==t['target_date'] and int(matches[0]['adjustment_minutes'])==n:
         remote=matches[0]['id']; save(t,'confirmed',remote); ack(t,'confirmed',remote); return
-    if matches or row or t['state']=='uncertain':
+    if matches or row or t['state']=='uncertain' or t.get('may_send') is not True:
         save(t,'uncertain'); ack(t,'uncertain'); return
     if date!=datetime.datetime.now(ZoneInfo('Europe/Paris')).date():
         save(t,'cancelled'); ack(t,'cancelled'); return
