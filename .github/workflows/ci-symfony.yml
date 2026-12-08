@@ -266,6 +266,11 @@ jobs:
       - name: Vérifier la migration 004 sans écriture
         working-directory: apps/web
         run: php bin/console app:db:preflight-screen-limits --no-ansi
+      - name: ScreenGuard Connect sur MariaDB jetable
+        working-directory: apps/web
+        run: php tests/screenguard_integration.php
+      - name: Syntaxe du connecteur Python
+        run: python3 -m py_compile connectors/screenguard/connector.py
       - name: Prepararer un compte fictif pour les tests HTTP
         working-directory: apps/web
         run: php tests/student_http_fixture.php

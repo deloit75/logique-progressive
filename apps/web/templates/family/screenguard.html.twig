@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>ScreenGuard Connect</title><link rel="stylesheet" href="/assets/brand.css"></head><body>
+{% include 'components/_site_header.html.twig' %}
+<main class="site-main page-family"><a href="{{ path('app_family') }}">← Famille</a><h1>ScreenGuard Connect</h1>
+{% for msg in app.flashes('success') %}<p class="notice">{{ msg }}</p>{% endfor %}
+{% for msg in app.flashes('error') %}<p class="error">{{ msg }}</p>{% endfor %}
+<section class="card">
+<form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token('sg_family') }}"><input type="hidden" name="action" value="enable"><label><input type="checkbox" name="enabled" value="1" {{ controller.enabled ? 'checked' : '' }}> Prise en charge d'un contrôleur ScreenGuard local</label><button>Enregistrer</button></form>
+<p>Contrôleur : {{ controller.online ? 'connecté' : 'hors ligne' }} · {{ controller.paired ? 'jeton configuré' : 'non associé' }}</p>
+<form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token('sg_family') }}"><button name="action" value="token">Générer / renouveler le jeton</button><button name="action" value="revoke">Révoquer</button></form>
+{% if token %}<p>Copier ce secret une seule fois dans le connecteur local. Ne pas le partager.</p><input readonly value="{{ token }}" autocomplete="off">{% endif %}
+</section>
+{% for child in profiles %}<section class="card"><h2>{{ child.display_name }}</h2><form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token('sg_family') }}"><input type="hidden" name="action" value="map"><input type="hidden" name="learner" value="{{ child.id }}"><label>UUID du profil ScreenGuard<input name="profile" required value="{{ child.profile_id }}" maxlength="36"></label><label>Plafond de transfert quotidien (0 = interdit)<input name="cap" type="number" min="0" max="1440" required value="{{ child.daily_cap ?? 0 }}"></label><button>Enregistrer</button></form></section>{% endfor %}
+<section class="card"><h2>Historique des transferts</h2>{% for t in history %}<p>{{ t.target_date }} · {{ t.display_name }} · {{ t.minutes }} min · {{ t.state }} · {{ t.id }}</p>{% else %}<p>Aucun transfert.</p>{% endfor %}</section>
+</main>{% include 'components/_site_footer.html.twig' %}</body></html>

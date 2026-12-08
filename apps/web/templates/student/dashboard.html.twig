@@ -42,6 +42,21 @@
     </section>
   {% endif %}
 
+  {% for msg in app.flashes('success') %}<p class="notice">{{ msg }}</p>{% endfor %}
+  {% for msg in app.flashes('error') %}<p class="error">{{ msg }}</p>{% endfor %}
+  {% if sg is not null %}
+  <section class="card"><h2>Transférer mes minutes vers ScreenGuard</h2>
+  <p>{{ sg.available }} min transférables aujourd'hui · {{ sg.daily }}/{{ sg.cap }} min engagées · {{ sg.reserved }} min réservées.</p>
+  {% if sg.online and sg.available > 0 %}
+  <form method="post" action="{{ path('app_sg_transfer') }}">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token('sg_transfer') }}">
+  <input type="hidden" name="request_id" value="{{ sgRequestId }}">
+  <label>Minutes à transférer <input name="minutes" type="number" min="1" max="{{ sg.available }}" required></label>
+  <p>Le bonus expire ce soir, même si tu ne l'utilises pas.</p><button>Transférer mes minutes</button></form>
+  {% elseif not sg.online %}<p>ScreenGuard est hors ligne.</p>{% else %}<p>Aucun transfert disponible.</p>{% endif %}
+  {% for t in sg.history %}<p>{{ t.target_date }} : {{ t.minutes }} min · {{ {'pending':'en attente','dispatched':'en cours','confirmed':'confirmé','cancelled':'annulé','uncertain':'à vérifier'}[t.state] }}</p>{% endfor %}
+  <a href="{{ path('app_student_dashboard') }}">Actualiser le statut</a></section>
+  {% endif %}
   <section class="card">
     <div class="section-title">
       <h2>Mes aventures récentes</h2>
