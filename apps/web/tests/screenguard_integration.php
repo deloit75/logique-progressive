@@ -26,6 +26,14 @@ $remote='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 $id=str_repeat('a',32);$id2=str_repeat('b',32);
 check($sg->studentStatus($learner)===null,'Enabled by default');
 $sg->map($family,$learner,$profile,60);
+$overview=$sg->transferOverviewForLearner($learner);
+check($overview['daily_cap']===60 && $overview['available']===60
+    && $overview['allocated_today']===0,
+    'Le plafond ScreenGuard ne dépend pas des gains quotidiens de la banque');
+$familyOverview=$sg->familyStatus($family);
+check((int)$familyOverview['profiles'][0]['balance_minutes']===100
+    && $familyOverview['profiles'][0]['available_from_cagnotte']===60,
+    'Le parent doit voir le solde de cagnotte distinct du plafond de transfert');
 $token=$sg->issueToken($family);
 $sg->poll($token);
 refused(fn()=>$sg->request($actor,$learner,30,$id));
@@ -45,10 +53,19 @@ $sg->ack($token,$id,'confirmed',$remote);
 $sg->ack($token,$id,'confirmed',$remote);
 check($screen->statusForLearner($learner)['balance']===70,'Exactly one debit');
 check($sg->studentStatus($learner)['available']===30,'Daily cap');
+// Une grosse cagnotte peut alimenter quotidiennement ScreenGuard sans nouveau défi.
+// Le solde en banque et l'enveloppe quotidienne sont toujours indépendants.
+$db->exec("UPDATE lp_screen_wallet SET balance_minutes=6000,earned_total=6030
+           WHERE learner_id=$learner");
+$longTerm=$sg->transferOverviewForLearner($learner);
+check($longTerm['daily_cap']===60
+    && $longTerm['allocated_today']===30
+    && $longTerm['available']===30,
+    'Une grande réserve ne doit pas relever le plafond quotidien ScreenGuard');
 $sg->request($actor,$learner,10,$id2);
 $sg->enable($family,false);
 check(count($sg->poll($token))===0,'Disabled pending transfer dispatched');
-check($screen->statusForLearner($learner)['balance']===70,'Cancelled debit');
+check($screen->statusForLearner($learner)['balance']===6000,'Cancelled debit');
 $sg->revoke($family);
 refused(fn()=>$sg->poll($token));
 // Remove only test-generated rows, restore reusable CI fixture.
