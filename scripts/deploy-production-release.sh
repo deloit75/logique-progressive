@@ -17,6 +17,7 @@ HOST=
 DB=
 DBA=
 STAGING=
+NEW_CREATED=0
 SWITCHED=0
 SQL_STARTED=0
 SQL_BACKUP=
@@ -67,6 +68,13 @@ cleanup() {
         case "$STAGING" in
             "$RELEASES"/.staging-*) rm -rf -- "$STAGING" ;;
         esac
+    fi
+    if (( rc != 0 && NEW_CREATED == 1 )) && [[ -n "$NEW_RELEASE" ]]; then
+        if [[ $(readlink -f "$CURRENT") != "$NEW_RELEASE" ]]; then
+            case "$NEW_RELEASE" in
+                "$RELEASES"/[0-9a-f]*) rm -rf -- "$NEW_RELEASE" ;;
+            esac
+        fi
     fi
     exit "$rc"
 }
@@ -189,20 +197,25 @@ else
     install -d -m 2770 "$STAGING/var/cache" "$STAGING/var/log"
     chown -R www-data:www-data "$STAGING/var"
     chmod -R u+rwX,g+rwX "$STAGING/var"
-    as_web php "$STAGING/bin/console" cache:clear --no-ansi
-    as_web php "$STAGING/bin/console" lint:twig "$STAGING/templates" --no-ansi
-    printf '%s\n' "$sha" > "$STAGING/.release-commit"
     chown -R root:www-data "$STAGING"
     chown -R www-data:www-data "$STAGING/var"
     chmod -R u+rwX,g+rwX "$STAGING/var"
     chmod 755 "$STAGING"
-    echo "Release préparée dans le répertoire temporaire."
+    test ! -e "$NEW_RELEASE" || error "Conflit : release apparue pendant la préparation."
+    mv -T "$STAGING" "$NEW_RELEASE"
+    STAGING=
+    NEW_CREATED=1
+    # Le cache compilé de Symfony contient des chemins absolus :
+    # il doit être construit à son chemin de release FINAL.
+    as_web php "$NEW_RELEASE/bin/console" cache:clear --no-ansi
+    as_web php "$NEW_RELEASE/bin/console" lint:twig "$NEW_RELEASE/templates" --no-ansi
+    printf '%s\n' "$sha" > "$NEW_RELEASE/.release-commit"
+    chown root:www-data "$NEW_RELEASE/.release-commit"
+    chmod 644 "$NEW_RELEASE/.release-commit"
+    echo "Release préparée et validée sans changer current : $NEW_RELEASE"
 fi
 
 candidate=$NEW_RELEASE
-if [[ -n "$STAGING" ]]; then
-    candidate=$STAGING
-fi
 
 echo '===== 4. CONTRÔLE DU SCHÉMA 006 (LECTURE SEULE) ====='
 check=$(as_web php "$candidate/bin/console" \
@@ -268,11 +281,6 @@ else
 fi
 
 echo '===== 7. PUBLICATION ET BASCULE ATOMIQUE ====='
-if [[ -n "$STAGING" ]]; then
-    test ! -e "$NEW_RELEASE" || error "Conflit : release apparue pendant la préparation."
-    mv -T "$STAGING" "$NEW_RELEASE"
-    STAGING=
-fi
 test -f "$NEW_RELEASE/bin/console" || error "Release à publier absente."
 apache2ctl configtest
 if [[ "$NEW_RELEASE" != "$OLD_RELEASE" ]]; then
