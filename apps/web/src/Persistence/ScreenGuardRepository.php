@@ -33,8 +33,52 @@ final class ScreenGuardRepository
         return $this->query('SELECT enabled,token_hash IS NOT NULL AS paired,last_seen, COALESCE(last_seen >= UTC_TIMESTAMP()-INTERVAL 30 SECOND,0) AS online FROM lp_sg_controller WHERE family_id=?',[$f])->fetch() ?: ['enabled'=>0,'paired'=>0,'online'=>0,'last_seen'=>null];
     }
     public function familyStatus(int $f): array {
-        return ['controller'=>$this->controller($f),'profiles'=>$this->query('SELECT l.id,l.display_name,p.profile_id,p.daily_cap FROM lp_family_learner fl JOIN lp_learner l ON l.id=fl.learner_id LEFT JOIN lp_sg_profile p ON p.learner_id=l.id WHERE fl.family_id=? ORDER BY l.id',[$f])->fetchAll(),
+        $profiles=$this->query(
+            'SELECT l.id,l.display_name,p.profile_id,p.daily_cap,
+                    COALESCE(w.balance_minutes,0) AS balance_minutes
+             FROM lp_family_learner fl
+             JOIN lp_learner l ON l.id=fl.learner_id
+             LEFT JOIN lp_sg_profile p ON p.learner_id=l.id
+             LEFT JOIN lp_screen_wallet w ON w.learner_id=l.id
+             WHERE fl.family_id=? ORDER BY l.id',[$f]
+        )->fetchAll();
+        $day=$this->today();
+        foreach($profiles as &$child){
+            $a=$this->amounts((int)$child['id'],$day);
+            $cap=(int)($child['daily_cap']??0);
+            $balance=(int)$child['balance_minutes'];
+            $child['allocated_today']=$a['daily'];
+            $child['reserved_minutes']=$a['reserved'];
+            $child['remaining_cap']=max(0,$cap-$a['daily']);
+            $child['available_from_cagnotte']=max(0,min($balance-$a['reserved'],$cap-$a['daily']));
+        }
+        unset($child);
+        return ['controller'=>$this->controller($f),'profiles'=>$profiles,
         'history'=>$this->query('SELECT t.*,l.display_name FROM lp_sg_transfer t JOIN lp_learner l ON l.id=t.learner_id WHERE t.family_id=? ORDER BY t.created_at DESC LIMIT 50',[$f])->fetchAll()];
+    }
+
+    /**
+     * Lecture seule, uniquement après vérification des droits parentaux par
+     * le contrôleur. Aucune condition relative aux gains de la journée.
+     */
+    public function transferOverviewForLearner(int $learnerId): ?array
+    {
+        if(!$this->ready() || !($p=$this->mapping($learnerId))) return null;
+        $controller=$this->controller((int)$p['family_id']);
+        $a=$this->amounts($learnerId,$this->today());
+        $balance=(int)$this->query(
+            'SELECT balance_minutes FROM lp_screen_wallet WHERE learner_id=?',
+            [$learnerId]
+        )->fetchColumn();
+        $cap=(int)$p['daily_cap'];
+        return [
+            'enabled'=>(bool)$controller['enabled'],
+            'online'=>(bool)$controller['online'],
+            'daily_cap'=>$cap,
+            'allocated_today'=>$a['daily'],
+            'reserved'=>$a['reserved'],
+            'available'=>max(0,min($balance-$a['reserved'],$cap-$a['daily'])),
+        ];
     }
     public function enable(int $f,bool $enabled): void {
         $this->tx(function()use($f,$enabled){
