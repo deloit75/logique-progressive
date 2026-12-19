@@ -20,6 +20,7 @@ STAGING=
 SWITCHED=0
 SQL_STARTED=0
 SQL_BACKUP=
+TMP_BACKUP=
 NEW_RELEASE=
 TEMP_LINK=
 OLD_RELEASE=
@@ -53,6 +54,14 @@ cleanup() {
                 echo "Sauvegarde DBA : $SQL_BACKUP" >&2
             fi
         fi
+    fi
+    if [[ -n "$TMP_BACKUP" && -f "$TMP_BACKUP" ]]; then
+        case "$TMP_BACKUP" in
+            "$BACKUPS"/.sql006-*) rm -f -- "$TMP_BACKUP" ;;
+        esac
+    fi
+    if [[ -L "$ROOT/.current-next-$" ]]; then
+        rm -f -- "$ROOT/.current-next-$"
     fi
     if [[ -n "$STAGING" && -d "$STAGING" ]]; then
         case "$STAGING" in
@@ -127,6 +136,17 @@ else
     test -f "$STAGING/composer.lock" || error "composer.lock manquant dans les sources."
     test -f "$STAGING/bin/console" || error "Application Symfony manquante dans les sources."
 
+    # Construire d'abord les dépendances sans donner à l'utilisateur Git
+    # accès aux secrets de production.
+    chown -R logiquedev:www-data "$STAGING"
+    (
+        cd "$STAGING"
+        as_dev env APP_ENV=prod APP_DEBUG=0 composer install \
+            --no-dev --no-interaction --no-progress --prefer-dist \
+            --optimize-autoloader --no-scripts
+    )
+    test -f "$STAGING/vendor/autoload.php" || error "Composer n'a pas installé vendor/autoload.php."
+
     # La configuration propre au serveur ne provient jamais du dépôt public.
     for name in .env .env.local .env.prod.local .env.local.php; do
         if [[ -f "$OLD_RELEASE/$name" ]]; then
@@ -164,26 +184,6 @@ else
             fi
         fi
     done
-
-    chown -R logiquedev:www-data "$STAGING"
-    # Les secrets restent lisibles uniquement par www-data et root.
-    for name in .env .env.local .env.prod.local .env.local.php; do
-        if [[ -f "$STAGING/$name" ]]; then
-            chown root:www-data "$STAGING/$name"
-            chmod 640 "$STAGING/$name"
-        fi
-    done
-    if [[ -f "$STAGING/config/secrets/prod/prod.decrypt.private.php" ]]; then
-        chown root:www-data "$STAGING/config/secrets/prod/prod.decrypt.private.php"
-        chmod 640 "$STAGING/config/secrets/prod/prod.decrypt.private.php"
-    fi
-    (
-        cd "$STAGING"
-        as_dev env APP_ENV=prod APP_DEBUG=0 composer install \
-            --no-dev --no-interaction --no-progress --prefer-dist \
-            --optimize-autoloader --no-scripts
-    )
-    test -f "$STAGING/vendor/autoload.php" || error "Composer n'a pas installé vendor/autoload.php."
 
     # Les répertoires var sont propres à chaque release et accessibles à Apache.
     install -d -m 2770 "$STAGING/var/cache" "$STAGING/var/log"
@@ -235,15 +235,16 @@ elif [[ $check == *'Préparation OK'* ]]; then
     stamp=$(date +%Y%m%d-%H%M%S)
     SQL_BACKUP=$BACKUPS/$DB-avant-006-$stamp.sql.gz
     test ! -e "$SQL_BACKUP" || error "Sauvegarde existante, opération interrompue."
-    tmp_backup=$(mktemp "$BACKUPS/.sql006-XXXXXXXX.gz")
+    TMP_BACKUP=$(mktemp "$BACKUPS/.sql006-XXXXXXXX.gz")
     # Avec pipefail : toute erreur du dump arrête l'opération.
     mariadb-dump --host="$HOST" --port=3306 --protocol=tcp \
         --user="$DBA" --password --single-transaction --routines \
         --triggers --events --default-character-set=utf8mb4 "$DB" \
-        | gzip -c > "$tmp_backup"
-    gzip -t "$tmp_backup"
-    test "$(stat -c %s "$tmp_backup")" -gt 1024 || error "Sauvegarde anormalement petite."
-    mv -T -- "$tmp_backup" "$SQL_BACKUP"
+        | gzip -c > "$TMP_BACKUP"
+    gzip -t "$TMP_BACKUP"
+    test "$(stat -c %s "$TMP_BACKUP")" -gt 1024 || error "Sauvegarde anormalement petite."
+    mv -T -- "$TMP_BACKUP" "$SQL_BACKUP"
+    TMP_BACKUP=
     chmod 600 "$SQL_BACKUP"
     sha256sum "$SQL_BACKUP" > "$SQL_BACKUP.sha256"
     chmod 600 "$SQL_BACKUP.sha256"
