@@ -14,14 +14,28 @@ Les énigmes, les étoiles et les badges servent aussi à **engranger des minute
 | 5 étoiles | 5 min | Gain pour un résultat de 5/5 |
 | Bonus toutes les N réussites | 4 | Déclenchement à chaque quatrième exercice **pris en compte** avec 4/5 ou 5/5 étoiles, sur le même jour |
 | Bonus supplémentaire | 5 min | Ajouté au gain de base, sous réserve des plafonds |
-| Plafond de minutes gagnées | 30 min/jour | Réglable librement par le parent ; 0 = aucune limite quotidienne |
+| **Bonus par classe d'avance** | **0 min par niveau** | Paramétrable pour chaque élève : X min × écart des classes supérieures |
+| Plafond de nouvelles minutes gagnées | 30 min/jour | Limite facultative des nouveaux gains, 0 = illimité |
+| Plafond du solde de cagnotte | 0 = illimité | Optionnel, montant élevé possible pour financer de nombreuses journées |
 | Révisions de niveaux antérieurs | interdites pour les gains | Les activités restent disponibles, notées et gratifiantes en badges, mais elles ne donnent pas de minutes par défaut |
 
-Les notes **0, 1 et 2** ne rapportent aucune minute. Le parent peut choisir par exemple 180 minutes (3 h) pour un exercice, attribuer un bonus supérieur, et fixer librement un **plafond quotidien de gains facultatif** (`0 = sans plafond`). **Il n'existe aucun plafond du nombre de types de défis rémunérés ni de plafond de la cagnotte** : l'enfant travaille autant qu'il le souhaite et conserve toutes les minutes acquises, sans expiration. Les valeurs restent seulement bornées par la capacité technique des compteurs SQL (INT signé, environ 2,1 milliards de minutes). Les gains pour 3, 4 et 5 étoiles doivent rester croissants ou égaux.
+Les notes **0, 1 et 2** ne rapportent aucune minute. Le parent peut choisir par exemple 180 minutes (3 h) pour un exercice, attribuer un bonus supérieur, et fixer librement un **plafond quotidien de gains facultatif** (`0 = sans plafond`). **Il n'existe aucun plafond du nombre de types de défis rémunérés, et le plafond de la cagnotte est facultatif (0 = illimité)** : l'enfant travaille autant qu'il le souhaite et conserve toutes les minutes acquises, sans expiration. Les valeurs restent seulement bornées par la capacité technique des compteurs SQL (INT signé, environ 2,1 milliards de minutes). Les gains pour 3, 4 et 5 étoiles doivent rester croissants ou égaux.
 
 **Nombre d'exercices :** un modèle de défi (`template_slug`) ne peut être comptabilisé qu'une seule fois par élève et par date locale (`Europe/Paris`), même si l'on régénère plusieurs variantes ou si le navigateur renvoie le même formulaire. Une note 4 ou 5 est considérée comme une réussite pour la série de bonus. Le compteur de bonus redémarre à zéro chaque jour, **sans pénalité** en cas de jour non travaillé. Un barème « bonus seulement », avec 0 minute de base mais un bonus toutes les N réussites, est permis : les premières réussites comptent alors dans le journal à zéro minute, puis le bonus est versé lorsque le seuil est atteint.
 
 **Exemple :** un barème 3/4/5 étoiles = 1/3/5 min, bonus 5 min tous les 4 exercices réussis. Une suite de quatre défis différents réussis à 5 étoiles rapporte 5 + 5 + 5 + (5 + 5) = 25 min, sauf si un plafond choisi par le parent réduit le quatrième gain. Une tentative supplémentaire du même modèle dans la même journée garde ses étoiles et ses badges, mais ne rapporte pas de minutes supplémentaires.
+
+## Deux réserves distinctes : cagnotte et ScreenGuard
+
+La **cagnotte** est un solde conservé dans Logique Progressive sans expiration. Le parent peut choisir un plafond élevé (par exemple 10 000 minutes), ou 0 pour ne fixer aucun plafond. Abaisser ce plafond ne confisque jamais les minutes déjà acquises : cela empêche seulement de créditer de nouvelles minutes tant que le solde est supérieur au nouveau plafond.
+
+Le **plafond des nouveaux gains quotidiens** concerne uniquement les minutes obtenues par les exercices (0 = illimité). Le **plafond de transfert quotidien ScreenGuard** est configuré séparément, pour chaque profil ScreenGuard, dans Famille > ScreenGuard, entre 0 et 1440 minutes par jour (0 = aucun transfert). Ces plafonds ne se confondent pas.
+
+Exemple : cagnotte 1 200 minutes, transfert ScreenGuard limité à 60 minutes par jour. Même sans aucun nouvel exercice, l'enfant peut demander 60 minutes pendant vingt jours, jusqu'à épuisement de sa réserve. Chaque demande réserve les minutes ; seuls les transferts confirmés les débitent. Les bonus ScreenGuard du jour ne se reportent pas automatiquement ; les minutes restées dans la cagnotte sont conservées.
+
+## Bonus pour les classes supérieures
+
+Le parent fixe un **bonus en minutes par classe d'avance**, séparément pour chaque élève. Par défaut : 0 = désactivé. Exemple pour un élève de 6e, avec +3 minutes par classe : défi de 6e = +0, 5e = +3, 4e = +6, 3e = +9. Le gain s'ajoute à celui des étoiles dès trois étoiles, avant application des plafonds des gains et de la cagnotte. Le niveau du défi est déterminé sur le serveur et signé, la classe de l'élève est lue en base. Les niveaux inférieurs ne rapportent jamais ce bonus. Les modifications ne recalculent pas les gains antérieurs.
 
 ## Solde et consommation
 
@@ -43,9 +57,9 @@ Les notes **0, 1 et 2** ne rapportent aucune minute. Le parent peut choisir par 
 
 Le marqueur initial dans `lp_schema_migration` est `003_screen_minutes`. Le script **`004_unlimited_screen_minutes.sql`**, à appliquer séparément après 003, retire les anciens CHECK de plafonds, élargit les colonnes des règles et du journal vers INT, sans supprimer les gains ni les barèmes existants. Une règle historique active avec plafond quotidien 0 (qui empêchait auparavant de gagner des minutes) est mise en pause par précaution, afin que le nouveau sens « 0 = sans plafond » ne l'active pas involontairement ; le parent peut ensuite la réactiver.
 
-Les colonnes SQL historiques `daily_exercise_cap` et `balance_cap` sont conservées pour compatibilité, mais l'application ignore leurs anciennes valeurs et enregistre 0 pour tout nouveau barème. **La simplification du formulaire ne nécessite aucune migration supplémentaire au-delà de 004.**
+La colonne historique `daily_exercise_cap` reste inopérante. La migration 006 ajoute le bonus parental `advanced_grade_bonus_minutes` (par défaut 0) et remet à zéro les anciennes valeurs de `balance_cap` qui étaient désactivées depuis 004. Après 006, le plafond de cagnotte peut être réglé librement (0 = illimité). Le plafond ScreenGuard reste dans `lp_sg_profile.daily_cap` et ne dépend jamais du plafond de cagnotte.
 
-Le SQL MariaDB DDL **n'est pas transactionnel** : il faut une sauvegarde exploitable, vérifier `app:db:preflight-screen-limits` **sans écriture**, puis utiliser une session DBA distincte du compte applicatif pour exécuter 004. **Ne pas relancer** la migration si un ALTER échoue : examiner les colonnes et contraintes avant toute réparation. Tant que 004 est absente, l'ancienne banque continue de fonctionner avec les anciens plafonds, et le formulaire de modification est temporairement masqué pour éviter une saisie rejetée par le schéma. Après 004, vérifier à nouveau le préflight, puis activer le barème souhaité pour chaque enfant.
+Le SQL MariaDB DDL **n'est pas transactionnel** : il faut une sauvegarde exploitable, vérifier `app:db:preflight-screen-limits` **sans écriture**, puis utiliser une session DBA distincte du compte applicatif pour exécuter 004. **Ne pas relancer** la migration si un ALTER échoue : examiner les colonnes et contraintes avant toute réparation. Tant que 004 est absente, l'ancienne banque continue de fonctionner avec les anciens plafonds, et le formulaire de modification est temporairement masqué pour éviter une saisie rejetée par le schéma. Après 004, vérifier à nouveau le préflight, puis activer le barème souhaité pour chaque enfant. Pour 006 : faire une nouvelle sauvegarde MariaDB, exécuter le préflight en lecture seule `app:db:preflight-advanced-grade-bonus`, appliquer `006_advanced_grade_bonus.sql` avec le compte DBA, puis refaire le préflight. Ne jamais rejouer la migration après un échec partiel.
 
 ## Atomicité et confidentialité
 
