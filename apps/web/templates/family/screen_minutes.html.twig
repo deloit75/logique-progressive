@@ -66,7 +66,7 @@
         <div class="insights-stats">
           <div><strong>{{ screenGuard.daily_cap }} min</strong><span>Plafond de transfert par jour</span></div>
           <div><strong>{{ screenGuard.allocated_today }} min</strong><span>Demandées ou transférées pour aujourd'hui</span></div>
-          <div><strong>{{ screenGuard.available }} min</strong><span>Transférables maintenant depuis la cagnotte</span></div>
+          <div><strong>{{ screenGuard.available }} min</strong><span>Capacité restante aujourd'hui, si le contrôleur est disponible</span></div>
         </div>
         <p class="muted small">
           {% if not screenGuard.enabled %}Transfert désactivé.
