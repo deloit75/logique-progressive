@@ -32,6 +32,20 @@ command -v mariadb-dump >/dev/null
 command -v gzip >/dev/null
 command -v runuser >/dev/null
 
+# Vérifier que la cible DBA saisie est exactement la base de l'application.
+# Aucune valeur secrète n'est affichée ni transmise en argument.
+runuser -u www-data -- env APP_ENV=prod APP_DEBUG=0 php -r '
+    require $argv[1]."/vendor/autoload.php";
+    (new Symfony\Component\Dotenv\Dotenv())->bootEnv($argv[1]."/.env");
+    $host = $_SERVER["LOGIQUE_DB_HOST"] ?? $_ENV["LOGIQUE_DB_HOST"] ?? getenv("LOGIQUE_DB_HOST");
+    $name = $_SERVER["LOGIQUE_DB_NAME"] ?? $_ENV["LOGIQUE_DB_NAME"] ?? getenv("LOGIQUE_DB_NAME");
+    $port = $_SERVER["LOGIQUE_DB_PORT"] ?? $_ENV["LOGIQUE_DB_PORT"] ?? getenv("LOGIQUE_DB_PORT") ?: "3306";
+    if ($host !== $argv[2] || $name !== $argv[3] || (string)$port !== "3306") {
+        fwrite(STDERR, "Hôte/port/nom de base incompatibles avec la configuration Symfony.\n");
+        exit(1);
+    }
+' "$APP" "$HOST" "$DB"
+
 echo '===== 2. MISE À JOUR DU CODE ====='
 runuser -u logiquedev -- git -C "$REPO" pull --ff-only origin main
 test -r "$APP/$SQL"
