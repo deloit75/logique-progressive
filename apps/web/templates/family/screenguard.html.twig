@@ -9,6 +9,33 @@
 <form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token('sg_family') }}"><button name="action" value="token">Générer / renouveler le jeton</button><button name="action" value="revoke">Révoquer</button></form>
 {% if token %}<p>Copier ce secret une seule fois dans le connecteur local. Ne pas le partager.</p><input readonly value="{{ token }}" autocomplete="off">{% endif %}
 </section>
-{% for child in profiles %}<section class="card"><h2>{{ child.display_name }}</h2><form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token('sg_family') }}"><input type="hidden" name="action" value="map"><input type="hidden" name="learner" value="{{ child.id }}"><label>UUID du profil ScreenGuard<input name="profile" required value="{{ child.profile_id }}" maxlength="36"></label><label>Plafond de transfert quotidien (0 = interdit)<input name="cap" type="number" min="0" max="1440" required value="{{ child.daily_cap ?? 0 }}"></label><button>Enregistrer</button></form></section>{% endfor %}
+<p class="muted">ScreenGuard reçoit uniquement les minutes demandées pour la journée, jamais l'intégralité de la cagnotte.
+Les minutes non transférées restent disponibles les jours suivants. Le plafond de transfert est indépendant
+du plafond de cagnotte et des nouvelles minutes gagnées par les exercices.</p>
+{% for child in profiles %}
+<section class="card">
+  <h2>{{ child.display_name }}</h2>
+  <div class="insights-stats">
+    <div><strong>{{ child.balance_minutes }} min</strong><span>Solde de cagnotte disponible avant réservations</span></div>
+    <div><strong>{{ child.daily_cap ?? 0 }} min</strong><span>Plafond quotidien de transfert ScreenGuard</span></div>
+    <div><strong>{{ child.allocated_today }} min</strong><span>Demandées ou transférées aujourd'hui</span></div>
+    <div><strong>{{ child.available_from_cagnotte }} min</strong><span>Encore transférables aujourd'hui</span></div>
+  </div>
+  <p class="muted small">{{ child.reserved_minutes }} min de demandes non confirmées sont réservées dans le solde.
+    Les transferts ne dépendent pas des gains de la journée : un solde constitué auparavant suffit.</p>
+  <form method="post">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token('sg_family') }}">
+    <input type="hidden" name="action" value="map">
+    <input type="hidden" name="learner" value="{{ child.id }}">
+    <label>UUID du profil ScreenGuard
+      <input name="profile" required value="{{ child.profile_id }}" maxlength="36"></label>
+    <label>Plafond de transfert par jour (minutes, 0 = aucun transfert)
+      <input name="cap" type="number" min="0" max="1440" required value="{{ child.daily_cap ?? 0 }}"></label>
+    <p class="muted small">Ce plafond n'efface pas les minutes épargnées et ne les transfère pas automatiquement.</p>
+    <button>Enregistrer</button>
+  </form>
+  <p><a href="{{ path('app_family_screen_minutes', {learnerId: child.id}) }}">Voir le barème et la cagnotte</a></p>
+</section>
+{% endfor %}
 <section class="card"><h2>Historique des transferts</h2>{% for t in history %}<p>{{ t.target_date }} · {{ t.display_name }} · {{ t.minutes }} min · {{ t.state }} · {{ t.id }}</p>{% else %}<p>Aucun transfert.</p>{% endfor %}</section>
 </main>{% include 'components/_site_footer.html.twig' %}</body></html>
