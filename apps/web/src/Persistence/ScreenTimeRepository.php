@@ -24,6 +24,7 @@ final class ScreenTimeRepository
 {
     public const MIGRATION = '003_screen_minutes';
     public const LIMITS_MIGRATION = '004_unlimited_screen_minutes';
+    public const ADVANCED_BONUS_MIGRATION = '006_advanced_grade_bonus';
     // Capacité technique des colonnes INT signées du journal, pas un plafond parental.
     public const MAX_MINUTES = 2147483647;
 
@@ -50,6 +51,15 @@ final class ScreenTimeRepository
         )->fetchColumn() === 1;
     }
 
+    /** Migration additive 006 : bonus progressif selon l'écart de classes. */
+    public function advancedBonusReady(): bool
+    {
+        return $this->limitsReady() && (int) $this->database->connect()->query(
+            "SELECT COUNT(*) FROM lp_schema_migration
+             WHERE version = '006_advanced_grade_bonus'"
+        )->fetchColumn() === 1;
+    }
+
     /** @return array<string,int|bool> */
     public static function defaults(): array
     {
@@ -60,6 +70,7 @@ final class ScreenTimeRepository
             'minutes_5' => 5,
             'bonus_every' => 4,
             'bonus_minutes' => 5,
+            'advanced_grade_bonus_minutes' => 0,
             'daily_minutes_cap' => 30,
             // Colonnes héritées du schéma 003, désormais toujours illimitées.
             'daily_exercise_cap' => 0,
@@ -76,10 +87,13 @@ final class ScreenTimeRepository
             return $base;
         }
 
+        $advancedColumn = $this->advancedBonusReady()
+            ? 'advanced_grade_bonus_minutes'
+            : '0 AS advanced_grade_bonus_minutes';
         $statement = $this->database->connect()->prepare(
             'SELECT enabled,minutes_3,minutes_4,minutes_5,
-                    bonus_every,bonus_minutes,daily_minutes_cap,daily_exercise_cap,
-                    balance_cap,allow_lower_grades
+                    bonus_every,bonus_minutes,'.$advancedColumn.',
+                    daily_minutes_cap,daily_exercise_cap,balance_cap,allow_lower_grades
              FROM lp_screen_rule WHERE learner_id = :learner'
         );
         $statement->execute(['learner' => $learnerId]);
@@ -107,7 +121,9 @@ final class ScreenTimeRepository
     {
         $ready = $this->isReady();
         $result = [
-            'ready' => $ready, 'limits_ready' => $ready && $this->limitsReady(), 'rules' => self::defaults(),
+            'ready' => $ready, 'limits_ready' => $ready && $this->limitsReady(),
+            'advanced_bonus_ready' => $ready && $this->advancedBonusReady(),
+            'rules' => self::defaults(),
             'balance' => 0, 'earned_total' => 0, 'spent_total' => 0,
             'earned_today' => 0, 'credited_today' => 0, 'entries' => [],
         ];
@@ -163,6 +179,9 @@ final class ScreenTimeRepository
         if (!$this->limitsReady()) {
             throw new RuntimeException('Migration 004 nécessaire pour modifier les barèmes.');
         }
+        if (!$this->advancedBonusReady()) {
+            throw new RuntimeException('Migration 006 nécessaire pour enregistrer le nouveau barème.');
+        }
         // Les anciens champs sont conservés dans le schéma par compatibilité,
         // sans exposer de limites arbitraires aux parents.
         $new['daily_exercise_cap'] = 0;
@@ -178,15 +197,18 @@ final class ScreenTimeRepository
             $this->lockLearner($db, $learnerId);
             $sql = 'INSERT INTO lp_screen_rule
                 (learner_id,enabled,minutes_3,minutes_4,minutes_5,bonus_every,
-                 bonus_minutes,daily_minutes_cap,daily_exercise_cap,balance_cap,
+                 bonus_minutes,advanced_grade_bonus_minutes,
+                 daily_minutes_cap,daily_exercise_cap,balance_cap,
                  allow_lower_grades,updated_by_account_id)
                 VALUES (:learner,:enabled,:minutes_3,:minutes_4,:minutes_5,
-                 :bonus_every,:bonus_minutes,:daily_minutes_cap,
-                 :daily_exercise_cap,:balance_cap,:allow_lower_grades,:actor)
+                 :bonus_every,:bonus_minutes,:advanced_grade_bonus_minutes,
+                 :daily_minutes_cap,:daily_exercise_cap,:balance_cap,
+                 :allow_lower_grades,:actor)
                 ON DUPLICATE KEY UPDATE
                  enabled=VALUES(enabled), minutes_3=VALUES(minutes_3),
                  minutes_4=VALUES(minutes_4),minutes_5=VALUES(minutes_5),
                  bonus_every=VALUES(bonus_every),bonus_minutes=VALUES(bonus_minutes),
+                 advanced_grade_bonus_minutes=VALUES(advanced_grade_bonus_minutes),
                  daily_minutes_cap=VALUES(daily_minutes_cap),
                  daily_exercise_cap=VALUES(daily_exercise_cap),
                  balance_cap=VALUES(balance_cap),
@@ -266,8 +288,17 @@ final class ScreenTimeRepository
         }
 
         $base = (int) $rules['minutes_'.$stars];
-        if ($base === 0 && ((int) $rules['bonus_every'] === 0
-            || $stars < 4 || (int) $rules['bonus_minutes'] === 0)) {
+        // Indices de classe issus du jeton HMAC et du profil en base. Une classe
+        // au-dessus vaut un pas, deux classes au-dessus en valent deux, etc.
+        // Aucun bonus pour le même niveau ou une classe inférieure.
+        $gradeGap = max(0, $challenge - $current);
+        $advancedBonus = min(
+            self::MAX_MINUTES,
+            $gradeGap * (int) $rules['advanced_grade_bonus_minutes'],
+        );
+        if ($base === 0 && $advancedBonus === 0
+            && ((int) $rules['bonus_every'] === 0
+                || $stars < 4 || (int) $rules['bonus_minutes'] === 0)) {
             return $none;
         }
 
@@ -318,7 +349,9 @@ final class ScreenTimeRepository
             max(0, self::MAX_MINUTES - $balance)
         );
         $basePaid = min($base, $allowance);
-        $bonusPaid = min($bonus, $allowance - $basePaid);
+        $periodicPaid = min($bonus, $allowance - $basePaid);
+        $advancedPaid = min($advancedBonus, $allowance - $basePaid - $periodicPaid);
+        $bonusPaid = $periodicPaid + $advancedPaid;
         $minutes = $basePaid + $bonusPaid;
         // Un barème "bonus seulement" peut prévoir 0 minute par réussite
         // et un versement au N-ième succès : conserver alors une trace à 0.
@@ -332,13 +365,16 @@ final class ScreenTimeRepository
         $insert = $db->prepare(
             "INSERT INTO lp_screen_ledger
                (learner_id,kind,amount_minutes,attempt_id,template_slug,
-                credit_day,stars,base_minutes,bonus_minutes)
-             VALUES (:learner,'earn',:amount,:attempt,:slug,:day,:stars,:base,:bonus)"
+                credit_day,stars,base_minutes,bonus_minutes,note)
+             VALUES (:learner,'earn',:amount,:attempt,:slug,:day,:stars,:base,:bonus,:note)"
         );
         $insert->execute([
             'learner' => $learnerId, 'amount' => $minutes, 'attempt' => $attemptId,
             'slug' => $slug, 'day' => $day, 'stars' => $stars,
             'base' => $basePaid, 'bonus' => $bonusPaid,
+            'note' => $advancedPaid > 0
+                ? 'Bonus classe supérieure : +'.$gradeGap.' niveau(x), +'.$advancedPaid.' min'
+                : null,
         ]);
         $db->prepare(
             'UPDATE lp_screen_wallet
@@ -445,6 +481,7 @@ final class ScreenTimeRepository
         foreach ([
             'minutes_3','minutes_4','minutes_5','bonus_every','bonus_minutes',
             'daily_minutes_cap','daily_exercise_cap','balance_cap',
+            'advanced_grade_bonus_minutes',
         ] as $name) {
             if ($rules[$name] < 0 || $rules[$name] > self::MAX_MINUTES) {
                 throw new InvalidArgumentException('Nombre hors capacité technique : '.$name);
