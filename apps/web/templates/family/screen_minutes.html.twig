@@ -17,9 +17,10 @@
   <section class="page-heading">
     <p class="eyebrow">Minutes de loisirs numériques</p>
     <h1>⏱️ Barème de {{ learner.display_name }}</h1>
-    <p class="muted">Vous décidez combien rapporte chaque exercice et combien de minutes
-      peuvent être accumulées. Ce solde est un compteur familial :
-      il ne déverrouille pas automatiquement les appareils.</p>
+    <p class="muted">Deux compteurs indépendants : la <strong>cagnotte</strong> conserve les minutes
+      gagnées, tandis que <strong>ScreenGuard</strong> ne reçoit que les minutes
+      transférées pour la journée, dans la limite définie par le parent.
+      Aucun exercice n'est requis pour transférer des minutes déjà économisées.</p>
   </section>
 
   {% for message in app.flashes('success') %}
@@ -43,12 +44,41 @@
         <span class="pill">{{ screen.rules.enabled ? 'Barème actif' : 'Attribution en pause' }}</span>
       </div>
       <div class="insights-stats">
-        <div><strong>{{ screen.balance }} min</strong><span>Disponibles pour les loisirs</span></div>
-        <div><strong>+{{ screen.earned_today }} min</strong><span>Gagnées aujourd'hui</span></div>
-        <div><strong>{{ screen.credited_today }}</strong><span>Types de défis comptabilisés aujourd'hui</span></div>
+        <div><strong>{{ screen.balance }} min</strong><span>Solde de la cagnotte, conservé sans expiration</span></div>
+        <div><strong>{{ screen.rules.balance_cap > 0 ? screen.rules.balance_cap ~ ' min' : 'Illimité' }}</strong><span>Plafond choisi pour la cagnotte</span></div>
+        <div><strong>+{{ screen.earned_today }} min</strong><span>Minutes gagnées aujourd'hui par les exercices</span></div>
+        <div><strong>{{ screen.credited_today }}</strong><span>Modèles de défis récompensés aujourd'hui</span></div>
       </div>
-      <p class="muted small">Depuis l'activation : {{ screen.earned_total }} min gagnées,
-        {{ screen.spent_total }} min déclarées utilisées. Le solde ne se réinitialise pas chaque nuit.</p>
+      <p class="muted small">Au total : {{ screen.earned_total }} min gagnées,
+        {{ screen.spent_total }} min utilisées ou transférées. La cagnotte ne se réinitialise jamais à minuit.
+        Le plafond de la cagnotte n'est pas le plafond de transfert ScreenGuard.</p>
+    </section>
+
+    <section class="card">
+      <h2>📲 Transferts quotidiens ScreenGuard</h2>
+      {% if not screenGuardReady %}
+        <p class="muted">Le connecteur ScreenGuard n'est pas encore installé sur cette base.
+          Les minutes accumulées restent intégralement dans la cagnotte.</p>
+      {% elseif screenGuard is null %}
+        <p class="muted">Aucun profil ScreenGuard associé à cet élève.
+          La cagnotte reste disponible sans obligation de refaire des exercices.</p>
+      {% else %}
+        <div class="insights-stats">
+          <div><strong>{{ screenGuard.daily_cap }} min</strong><span>Plafond de transfert par jour</span></div>
+          <div><strong>{{ screenGuard.allocated_today }} min</strong><span>Demandées ou transférées pour aujourd'hui</span></div>
+          <div><strong>{{ screenGuard.available }} min</strong><span>Transférables maintenant depuis la cagnotte</span></div>
+        </div>
+        <p class="muted small">
+          {% if not screenGuard.enabled %}Transfert désactivé.
+          {% elseif not screenGuard.online %}Connecteur hors ligne : les nouvelles demandes sont suspendues.
+          {% else %}Connecteur disponible.
+          {% endif %}
+          {{ screenGuard.reserved }} min de demandes non confirmées sont déjà réservées.
+          Le plafond ScreenGuard ne limite jamais les minutes que l'enfant peut épargner.</p>
+      {% endif %}
+      {% if screenGuardReady %}
+        <p><a href="{{ path('app_sg_family') }}">Configurer les plafonds ScreenGuard par élève</a></p>
+      {% endif %}
     </section>
 
     {% if not screen.limits_ready %}
@@ -57,11 +87,19 @@
       <p>La migration 004 doit être appliquée pour supprimer les limites imposées aux gains.
         Le solde et l'historique restent accessibles pendant cette opération.</p>
     </section>
+    {% elseif not screen.advanced_bonus_ready %}
+    <section class="card" role="status">
+      <h2>Évolution de la base nécessaire</h2>
+      <p>La migration 006 doit être appliquée pour activer le bonus paramétrable
+        des classes supérieures et le plafond facultatif de la cagnotte.
+        Le solde, l'historique et les transferts existants restent conservés.</p>
+    </section>
     {% else %}
     <section class="card">
       <h2>Régler le barème individuel</h2>
-      <p class="muted">Le parent choisit les gains, les bonus et une éventuelle limite de minutes gagnées par jour.
-        L'enfant peut résoudre autant d'exercices qu'il le souhaite. La cagnotte conserve toutes les minutes acquises, sans expiration.
+      <p class="muted">Les gains quotidiens et le solde de la cagnotte sont deux notions différentes.
+        Vous pouvez plafonner chacun séparément (0 = illimité). Les minutes déjà épargnées
+        restent disponibles les jours sans exercice, dans la limite quotidienne de transfert ScreenGuard.
         Les étoiles 0, 1 et 2 ne rapportent aucune minute. Un même modèle de défi ne peut rapporter qu'une fois par jour.</p>
       <form method="post" action="{{ path('app_family_screen_rules', {'learnerId': learner.id}) }}">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('screen_rules_' ~ learner.id) }}">
@@ -97,10 +135,26 @@
               value="{{ screen.rules.bonus_minutes }}" required>
           </div>
           <div>
-            <label for="daily-cap">Plafond de minutes gagnées par jour</label>
+            <label for="advanced-grade-bonus">Bonus par classe d'avance (minutes par niveau)</label>
+            <input id="advanced-grade-bonus" name="advanced_grade_bonus_minutes" type="number" min="0" step="1"
+              value="{{ screen.rules.advanced_grade_bonus_minutes }}" required>
+            <p class="muted small">Réglable pour cet élève. 0 = désactivé.
+              Ex. : 3 min par classe = +3 min sur N+1, +6 min sur N+2, +9 min sur N+3.
+              Ce bonus s'ajoute au gain de base dès 3 étoiles, avant application des plafonds.</p>
+          </div>
+          <div>
+            <label for="daily-cap">Plafond de nouvelles minutes gagnées par jour</label>
             <input id="daily-cap" name="daily_minutes_cap" type="number" min="0" step="1"
               value="{{ screen.rules.daily_minutes_cap }}" required>
-            <p class="muted small">0 = sans plafond de minutes par jour.</p>
+            <p class="muted small">0 = illimité. Ce réglage concerne les exercices, pas les transferts ScreenGuard.</p>
+          </div>
+          <div>
+            <label for="wallet-cap">Plafond du solde de cagnotte (minutes)</label>
+            <input id="wallet-cap" name="balance_cap" type="number" min="0" step="1"
+              value="{{ screen.rules.balance_cap }}" required>
+            <p class="muted small">0 = illimité. Vous pouvez choisir une très grande réserve
+              pour financer plusieurs journées sans refaire d'exercices.
+              Réduire ce plafond ne retire aucune minute déjà gagnée.</p>
           </div>
         </div>
         <label class="choice">
@@ -113,6 +167,7 @@
         <button type="submit">Enregistrer le barème de {{ learner.display_name }}</button>
       </form>
       <p class="muted small">Changer le barème ne recalcule pas les gains précédents.
+        Le bonus par classe d'avance est propre à chaque élève et progressif selon l'écart de niveau.
         Mettre l'attribution en pause empêche les nouveaux gains, sans faire disparaître le solde.</p>
     </section>
 
@@ -151,6 +206,7 @@
                   {% if entry.kind == 'earn' %}
                     · {{ entry.template_slug }} · {{ entry.stars }}/5 étoiles
                     {% if entry.bonus_minutes > 0 %} · dont {{ entry.bonus_minutes }} min bonus{% endif %}
+                    {% if entry.note and 'Bonus classe supérieure' in entry.note %} · {{ entry.note }}{% endif %}
                   {% elseif entry.note %}· {{ entry.note }}{% endif %}
                 </span>
               </span>
