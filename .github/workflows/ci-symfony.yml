@@ -266,6 +266,9 @@ jobs:
       - name: Vérifier la migration 004 sans écriture
         working-directory: apps/web
         run: php bin/console app:db:preflight-screen-limits --no-ansi
+      - name: Vérifier la migration 006 et les plafonds distincts
+        working-directory: apps/web
+        run: php bin/console app:db:preflight-advanced-grade-bonus --no-ansi
       - name: ScreenGuard Connect sur MariaDB jetable
         working-directory: apps/web
         run: php tests/screenguard_integration.php
