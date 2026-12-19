@@ -272,8 +272,16 @@ jobs:
       - name: ScreenGuard Connect sur MariaDB jetable
         working-directory: apps/web
         run: php tests/screenguard_integration.php
-      - name: Vérifier la syntaxe du déploiement 006
-        run: bash -n scripts/deploy-006-advanced-grade-bonus.sh
+      - name: Vérifier les scripts de déploiement par releases
+        run: |
+          bash -n scripts/deploy-production-release.sh
+          bash -n scripts/deploy-006-advanced-grade-bonus.sh
+          bash -n scripts/rollback-production-release.sh
+          grep -Fq 'git -C "$REPO" archive' scripts/deploy-production-release.sh
+          grep -Fq 'mv -Tf "$next" "$CURRENT"' scripts/deploy-production-release.sh
+          grep -Fq 'app:db:preflight-advanced-grade-bonus' scripts/deploy-production-release.sh
+          grep -Fq 'mariadb-dump' scripts/deploy-production-release.sh
+          ! grep -Fq 'test "$(readlink -f "$APP")" = "$REPO/apps/web"' scripts/deploy-006-advanced-grade-bonus.sh
       - name: Syntaxe du connecteur Python
         run: python3 -m py_compile connectors/screenguard/connector.py
       - name: Prepararer un compte fictif pour les tests HTTP
