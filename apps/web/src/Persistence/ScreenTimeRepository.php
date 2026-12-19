@@ -106,9 +106,13 @@ final class ScreenTimeRepository
             $base[$key] = is_bool($default)
                 ? (bool) $row[$key] : (int) $row[$key];
         }
-        // Les réglages historiques restent en base mais ne limitent plus les gains.
+        // Les plafonds de types de défis restent supprimés.
+        // La cagnotte était illimitée depuis 004 : tant que 006 n'est pas
+        // appliquée, les anciennes valeurs SQL sont toujours ignorées.
         $base['daily_exercise_cap'] = 0;
-        $base['balance_cap'] = 0;
+        if (!$this->advancedBonusReady()) {
+            $base['balance_cap'] = 0;
+        }
 
         return $base;
     }
@@ -182,10 +186,9 @@ final class ScreenTimeRepository
         if (!$this->advancedBonusReady()) {
             throw new RuntimeException('Migration 006 nécessaire pour enregistrer le nouveau barème.');
         }
-        // Les anciens champs sont conservés dans le schéma par compatibilité,
-        // sans exposer de limites arbitraires aux parents.
+        // Seul le quota des types de défis est historique et inopérant.
+        // Le plafond de cagnotte est un choix facultatif : 0 = illimité.
         $new['daily_exercise_cap'] = 0;
-        $new['balance_cap'] = 0;
         $settings = self::validateSettings($new);
 
         $db = $this->database->connect();
@@ -342,9 +345,14 @@ final class ScreenTimeRepository
         }
 
         $dailyCap = (int) $rules['daily_minutes_cap'];
+        $walletCap = (int) $rules['balance_cap'];
         $allowance = min(
             $limitsReady && $dailyCap === 0
                 ? self::MAX_MINUTES : max(0, $dailyCap - (int) $daily['earned']),
+            // Le plafond de cagnotte est facultatif, sans effet rétroactif :
+            // un solde déjà supérieur au plafond est conservé mais ne grossit plus.
+            $walletCap === 0
+                ? self::MAX_MINUTES : max(0, $walletCap - $balance),
             max(0, self::MAX_MINUTES - $earnedTotal),
             max(0, self::MAX_MINUTES - $balance)
         );
@@ -359,7 +367,10 @@ final class ScreenTimeRepository
             && $base === 0 && $bonus === 0 && $stars >= 4
             && $every > 0 && (int) $rules['bonus_minutes'] > 0;
         if ($minutes <= 0 && !$bonusOnlyProgress) {
-            return ['minutes' => 0, 'balance' => $balance, 'reason' => 'Plafond de minutes atteint'];
+            $reason = $walletCap > 0 && $balance >= $walletCap
+                ? 'Plafond de cagnotte atteint'
+                : 'Plafond de minutes gagnées atteint';
+            return ['minutes' => 0, 'balance' => $balance, 'reason' => $reason];
         }
 
         $insert = $db->prepare(
