@@ -75,6 +75,24 @@ foreach ($statements as $statement) {
     }
 }
 assertMinutes($screen->limitsReady(), 'migration 004 non appliquée');
+assertMinutes(!$screen->advancedBonusReady(), 'migration 006 présente avant son déploiement');
+// Simulation d'un ancien plafond 004 devenu inopérant : ne jamais le réactiver.
+$db->prepare('INSERT INTO lp_screen_rule(learner_id,balance_cap,updated_by_account_id)
+             VALUES (:learner,240,:actor)')->execute(['learner'=>$learner,'actor'=>$owner]);
+assertMinutes($screen->rulesForLearner($learner)['balance_cap'] === 0,
+    'l ancien plafond doit rester ignoré avant 006');
+$upgrade = file_get_contents(dirname(__DIR__).'/database/migrations/006_advanced_grade_bonus.sql');
+assertMinutes(is_string($upgrade) && $upgrade !== '', 'migration 006 absente');
+$statements = preg_split('/;\\s*(?:\\r?\\n|$)/', $upgrade);
+assertMinutes(is_array($statements), 'migration 006 illisible');
+foreach ($statements as $statement) {
+    if (trim($statement) !== '') {
+        $db->exec($statement);
+    }
+}
+assertMinutes($screen->advancedBonusReady(), 'migration 006 non appliquée');
+assertMinutes($screen->rulesForLearner($learner)['balance_cap'] === 0,
+    'la migration a réactivé un ancien plafond de cagnotte');
 $before = $screen->statusForLearner($learner);
 assertMinutes($before['balance'] === 0 && !$before['rules']['enabled'],
     'le barème est actif sans intervention parentale');
@@ -139,8 +157,8 @@ try {
     assertMinutes($screen->rulesForLearner($learner)['enabled'],
         'activation parentale non prise en compte');
     assertMinutes($screen->rulesForLearner($learner)['daily_exercise_cap'] === 0
-        && $screen->rulesForLearner($learner)['balance_cap'] === 0,
-        'les anciens plafonds ne doivent plus etre appliques');
+        && $screen->rulesForLearner($learner)['balance_cap'] === 20,
+        'le quota de défis doit rester supprimé, mais le nouveau plafond de cagnotte doit être conservé');
 
     $refused = false;
     try {
@@ -272,17 +290,16 @@ try {
     $free['bonus_minutes'] = 180;
     $free['daily_minutes_cap'] = 0;
     $free['daily_exercise_cap'] = 1;
-    $free['balance_cap'] = 1;
+    $free['balance_cap'] = 0;
     $screen->configureForGuardian($owner, $learner, $free);
 
-    // Reproduire un barème conservé en base depuis la migration 004
-    // afin de vérifier qu'il n'impose plus les anciennes limites.
+    // Le nombre de types de défis rémunérés ne constitue pas un plafond.
     $db->prepare('UPDATE lp_screen_rule
-                 SET daily_exercise_cap=1,balance_cap=1 WHERE learner_id=:learner')
+                 SET daily_exercise_cap=1 WHERE learner_id=:learner')
         ->execute(['learner' => $learner]);
     assertMinutes($screen->rulesForLearner($learner)['daily_exercise_cap'] === 0
         && $screen->rulesForLearner($learner)['balance_cap'] === 0,
-        'les anciennes limites SQL doivent etre ignorees');
+        'le quota historique des types de défis doit rester inopérant');
 
     $first = $record('6e-suite');
     $second = $record('6e-code');
@@ -295,8 +312,20 @@ try {
     assertMinutes($status['earned_today'] === 720
         && $status['balance'] === 720 && $status['credited_today'] === 3,
         'un plafond inattendu a reduit les gains du jour');
-    assertMinutes($screen->spendForGuardian($owner, $learner, 300, 'Loisirs') === 420,
-        'le debit parental de plus de 240 minutes est bloque');
+    // Le parent peut désormais choisir un grand plafond de cagnotte.
+    $capped = $free;
+    $capped['balance_cap'] = 800;
+    $screen->configureForGuardian($owner, $learner, $capped);
+    $last = $record('6e-trajet');
+    assertMinutes($last['result']['earned_minutes'] === 80
+        && $screen->statusForLearner($learner)['balance'] === 800,
+        'plafond de cagnotte non respecté à 800 minutes');
+    $stop = $record('6e-sondage');
+    assertMinutes($stop['result']['earned_minutes'] === 0
+        && $screen->statusForLearner($learner)['balance'] === 800,
+        'solde au plafond accepté au-delà de 800');
+    assertMinutes($screen->spendForGuardian($owner, $learner, 300, 'Loisirs') === 500,
+        'dépense prélevée du mauvais solde');
     $db->rollBack();
 } catch (Throwable $e) {
     if ($db->inTransaction()) {
@@ -306,6 +335,62 @@ try {
 }
 assertMinutes($screen->statusForLearner($learner)['balance'] === 0,
     'le test sans plafond ne doit laisser aucun credit');
+
+// Bonus configurable par élève : classes d'avance et plafonds indépendants.
+$db->beginTransaction();
+try {
+    $advanced = ScreenTimeRepository::defaults();
+    $advanced['enabled'] = true;
+    $advanced['bonus_every'] = 0;
+    $advanced['daily_minutes_cap'] = 0;
+    $advanced['advanced_grade_bonus_minutes'] = 3;
+    $screen->configureForGuardian($owner, $learner, $advanced);
+    assertMinutes($screen->rulesForLearner($learner)['advanced_grade_bonus_minutes'] === 3,
+        'le montant personnalisé du bonus par classe n est pas enregistré');
+
+    $same = $record('6e-suite');
+    $upOne = $record('5e-suite');
+    $upTwo = $record('4e-suite');
+    $lower = $record('cm2-suite');
+
+    assertMinutes($same['result']['earned_minutes'] === 5
+        && $upOne['result']['earned_minutes'] === 8
+        && $upTwo['result']['earned_minutes'] === 11
+        && $lower['result']['earned_minutes'] === 0,
+        'bonus par classe doit être +0, +3, +6 sans payer les niveaux inférieurs');
+
+    $detail = $db->prepare("SELECT base_minutes,bonus_minutes,note
+        FROM lp_screen_ledger WHERE learner_id=:learner AND template_slug='4e-suite'");
+    $detail->execute(['learner'=>$learner]);
+    $saved = $detail->fetch(PDO::FETCH_ASSOC);
+    assertMinutes(is_array($saved) && (int)$saved['base_minutes'] === 5
+        && (int)$saved['bonus_minutes'] === 6
+        && str_contains((string)$saved['note'], '+2 niveau'),
+        'le journal doit conserver le bonus de niveau distinct du montant de base');
+
+    // Nouveau réglage sans rétroactivité : +7 minutes par classe dès maintenant.
+    $advanced['advanced_grade_bonus_minutes'] = 7;
+    $screen->configureForGuardian($owner, $learner, $advanced);
+    $changed = $record('5e-code');
+    assertMinutes($changed['result']['earned_minutes'] === 12
+        && $screen->statusForLearner($learner)['balance'] === 36,
+        'le bonus modifié doit agir uniquement sur les nouvelles tentatives');
+
+    // Le plafond quotidien de gains s'applique également aux bonus d'avance.
+    $advanced['daily_minutes_cap'] = 40;
+    $screen->configureForGuardian($owner, $learner, $advanced);
+    $limited = $record('4e-code');
+    assertMinutes($limited['result']['earned_minutes'] === 4
+        && $screen->statusForLearner($learner)['balance'] === 40,
+        'le bonus ne doit pas outrepasser le plafond des gains du jour');
+
+    $db->rollBack();
+} catch (Throwable $e) {
+    if ($db->inTransaction()) $db->rollBack();
+    throw $e;
+}
+assertMinutes($screen->statusForLearner($learner)['balance'] === 0,
+    'la série de tests du bonus d avance a modifié durablement les données');
 
 // Régression : le chrono est validé avant l'enregistrement du score et
 // le crédit des minutes, jamais seulement dans le navigateur.

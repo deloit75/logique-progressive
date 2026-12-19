@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Persistence\LearnerRepository;
+use App\Persistence\ScreenGuardRepository;
 use App\Persistence\ScreenTimeRepository;
 use App\Security\GuardianUser;
 use InvalidArgumentException;
@@ -29,11 +30,15 @@ final class ScreenMinutesController extends AbstractController
         int $learnerId,
         LearnerRepository $learners,
         ScreenTimeRepository $screen,
+        ScreenGuardRepository $screenGuard,
     ): Response {
         $learner = $this->allowedLearner($learners, $learnerId);
         $response = $this->render('family/screen_minutes.html.twig', [
             'learner' => $learner,
             'screen' => $screen->statusForLearner($learnerId),
+            'screenGuardReady' => $screenGuard->ready(),
+            'screenGuard' => $screenGuard->ready()
+                ? $screenGuard->transferOverviewForLearner($learnerId) : null,
         ]);
         $response->headers->set('Cache-Control', 'private, no-store');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
@@ -66,7 +71,8 @@ final class ScreenMinutesController extends AbstractController
             $rule = [];
             foreach ([
                 'minutes_3', 'minutes_4', 'minutes_5', 'bonus_every',
-                'bonus_minutes', 'daily_minutes_cap',
+                'bonus_minutes', 'advanced_grade_bonus_minutes',
+                'daily_minutes_cap', 'balance_cap',
             ] as $field) {
                 $value = $input[$field] ?? null;
                 if (!is_string($value) || !preg_match('/^\d{1,10}$/D', $value)) {
@@ -74,10 +80,8 @@ final class ScreenMinutesController extends AbstractController
                 }
                 $rule[$field] = (int) $value;
             }
-            // Colonnes héritées du schéma 003, sans limite effective.
-            // Le parent n'a pas à remplir ces champs.
+            // Ancien quota de types de défis, supprimé depuis la migration 004.
             $rule['daily_exercise_cap'] = 0;
-            $rule['balance_cap'] = 0;
             $rule['enabled'] = ($input['enabled'] ?? null) === '1';
             $rule['allow_lower_grades'] = ($input['allow_lower_grades'] ?? null) === '1';
 
