@@ -18,6 +18,7 @@ assertScreen($defaults['enabled'] === false
     && $defaults['daily_minutes_cap'] <= 60
     && $defaults['daily_exercise_cap'] === 0
     && $defaults['balance_cap'] === 0
+    && $defaults['advanced_grade_bonus_minutes'] === 0
     && $defaults['minutes_3'] <= $defaults['minutes_4']
     && $defaults['minutes_4'] <= $defaults['minutes_5'],
     'barème inactif, cagnotte et nombre de défis sans plafond par défaut');
@@ -34,7 +35,11 @@ $unlimited = array_replace($defaults, [
 assertScreen(ScreenTimeRepository::validateSettings($unlimited) === $unlimited,
     'un parent doit pouvoir definir 3 h, un bonus important et aucun plafond');
 
-$largeDaily = array_replace($unlimited, ['daily_minutes_cap' => 10000]);
+$largeDaily = array_replace($unlimited, [
+    'daily_minutes_cap' => 10000,
+    'balance_cap' => 50000,
+    'advanced_grade_bonus_minutes' => 8,
+]);
 assertScreen(ScreenTimeRepository::validateSettings($largeDaily) === $largeDaily,
     'plafond quotidien choisi librement par le parent');
 
@@ -46,6 +51,8 @@ $invalid = [
     array_replace($defaults, ['daily_minutes_cap' => ScreenTimeRepository::MAX_MINUTES + 1]),
     array_replace($defaults, ['enabled' => 1]),
     array_replace($defaults, ['balance_cap' => -5]),
+    array_replace($defaults, ['advanced_grade_bonus_minutes' => -1]),
+    array_replace($defaults, ['advanced_grade_bonus_minutes' => ScreenTimeRepository::MAX_MINUTES + 1]),
 ];
 foreach ($invalid as $i => $rules) {
     $rejected = false;
@@ -72,6 +79,13 @@ assertScreen(is_string($migration004)
     && str_contains($migration004, 'MODIFY COLUMN amount_minutes INT'),
     'migration 004 sans plafonds manquante');
 
+$migration006 = file_get_contents(dirname(__DIR__).'/database/migrations/006_advanced_grade_bonus.sql');
+assertScreen(is_string($migration006)
+    && str_contains($migration006, "'006_advanced_grade_bonus'")
+    && str_contains($migration006, 'ADD COLUMN advanced_grade_bonus_minutes')
+    && str_contains($migration006, 'UPDATE lp_screen_rule SET balance_cap = 0'),
+    'migration 006 et remise à zéro des anciens plafonds de cagnotte');
+
 $controller = file_get_contents(dirname(__DIR__).'/src/Controller/ScreenMinutesController.php');
 assertScreen(is_string($controller) && str_contains($controller, "ROLE_PARENT")
     && str_contains($controller, "allowedLearner(")
@@ -86,17 +100,21 @@ assertScreen(is_string($twig)
     && str_contains($twig, 'screen.balance')
     && str_contains($twig, 'screen.entries')
     && !str_contains($twig, 'name="daily_exercise_cap"')
-    && !str_contains($twig, 'name="balance_cap"')
+    && str_contains($twig, 'name="balance_cap"')
+    && str_contains($twig, 'name="advanced_grade_bonus_minutes"')
+    && str_contains($twig, 'screen.advanced_bonus_ready')
+    && str_contains($twig, 'screenGuard.daily_cap')
     && str_contains($twig, 'screen.limits_ready')
-    && str_contains($twig, '0 = sans plafond'),
+    && str_contains($twig, '0 = illimité'),
     'formulaires, CSRF ou bilan manquants');
 
 $repository = file_get_contents(dirname(__DIR__).'/src/Persistence/ScreenTimeRepository.php');
 assertScreen(is_string($repository)
     && str_contains($repository, "\$base['daily_exercise_cap'] = 0;")
     && str_contains($repository, "\$base['balance_cap'] = 0;")
+    && str_contains($repository, "\$gradeGap * (int) \$rules['advanced_grade_bonus_minutes']")
     && !str_contains($repository, "Plafond d’exercices du jour"),
-    'les anciens plafonds des élèves doivent être inopérants');
+    'plafond facultatif et bonus progressif des classes supérieures');
 
 $attempts = file_get_contents(dirname(__DIR__).'/src/Persistence/AttemptRepository.php');
 assertScreen(is_string($attempts)
@@ -106,4 +124,4 @@ assertScreen(is_string($attempts)
     && str_contains($attempts, '$db->commit();'),
     'crédit non raccordé à la transaction de correction');
 
-echo "OK : baremes individuels sans plafonds arbitraires, journal, CSRF et migrations 003/004.\n";
+echo "OK : barèmes individuels, bonus progressif, cagnotte et ScreenGuard séparés ; migration 006.\n";
