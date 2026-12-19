@@ -20,6 +20,7 @@ STAGING=
 NEW_CREATED=0
 SWITCHED=0
 SQL_STARTED=0
+SQL_APPLIED=0
 SQL_BACKUP=
 TMP_BACKUP=
 NEW_RELEASE=
@@ -47,6 +48,9 @@ cleanup() {
             echo "ÉCHEC APRÈS BASCULE : retour à la release précédente." >&2
             switch_release "$OLD_RELEASE" && apache2ctl configtest && systemctl reload apache2
             echo "Cible actuelle : $(readlink -f "$CURRENT")" >&2
+        fi
+        if (( SQL_APPLIED == 1 )); then
+            echo "La migration 006 a réussi et reste appliquée, même si le code a été restauré." >&2
         fi
         if (( SQL_STARTED == 1 )); then
             echo "ATTENTION : migration SQL 006 potentiellement partielle." >&2
@@ -276,6 +280,7 @@ elif [[ $check == *'Préparation OK'* ]]; then
     printf '%s\n' "$check"
     [[ $check == *'Migration 006 déjà appliquée'* ]] || error "Marqueur 006 absent après exécution."
     SQL_STARTED=0
+    SQL_APPLIED=1
 else
     error "Réponse inattendue du préflight : aucune bascule effectuée."
 fi
